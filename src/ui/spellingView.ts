@@ -144,6 +144,7 @@ export class SpellingView {
 
   public refreshFromEngine(): void {
     this.cancelAutoAdvance();
+    this.celebrationLayer.replaceChildren();
     this.feedbackMessage = '';
     this.feedbackKind = '';
     this.renderState();
@@ -307,6 +308,7 @@ export class SpellingView {
     playBtn.textContent = 'Play Again';
     playBtn.addEventListener('click', () => {
       this.speech.cancel();
+      this.celebrationLayer.replaceChildren();
       this.engine.reset();
       this.feedbackMessage = '';
       this.feedbackKind = '';
@@ -428,6 +430,9 @@ export class SpellingView {
         feedbackEl.className = 'sq-feedback is-error';
         feedbackEl.textContent = this.feedbackMessage;
       }
+      this.cardEl.classList.remove('is-mistake');
+      void this.cardEl.offsetWidth;
+      this.cardEl.classList.add('is-mistake');
       if (clickedTileId) {
         const btn = this.tileButtons.get(clickedTileId);
         if (btn) {
@@ -464,19 +469,27 @@ export class SpellingView {
 
   private spawnCelebrationBurst(count: number): void {
     this.celebrationLayer.replaceChildren();
+    const originX = 20 + Math.random() * 60;
+    const originY = 22 + Math.random() * 52;
+
     for (let i = 0; i < count; i += 1) {
-      const angle = (Math.PI * 2 * i) / count;
-      const dist = 75 + (i % 3) * 42;
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.3;
+      const dist = 65 + Math.random() * 75;
       const tx = Math.round(Math.cos(angle) * dist);
-      const ty = Math.round(Math.sin(angle) * dist - 24);
+      const ty = Math.round(Math.sin(angle) * dist - 18);
       const star = createSvgStar(
         STAR_COLORS[i % STAR_COLORS.length],
         16 + (i % 3) * 5,
       );
       star.setAttribute('class', 'sq-confetti-star');
+      star.style.setProperty('--ox', `${originX.toFixed(1)}%`);
+      star.style.setProperty('--oy', `${originY.toFixed(1)}%`);
       star.style.setProperty('--tx', `${tx}px`);
       star.style.setProperty('--ty', `${ty}px`);
       star.style.animationDelay = `${(i % 4) * 35}ms`;
+      star.addEventListener('animationend', () => {
+        star.remove();
+      });
       this.celebrationLayer.appendChild(star);
     }
   }
@@ -484,6 +497,7 @@ export class SpellingView {
   private advanceFromCompletedWord(): void {
     this.cancelAutoAdvance();
     this.speech.cancel();
+    this.celebrationLayer.replaceChildren();
     this.engine.advanceToNextWord();
     this.feedbackMessage = '';
     this.feedbackKind = '';
