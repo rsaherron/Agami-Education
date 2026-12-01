@@ -113,4 +113,27 @@ describe('SpellingEngine', () => {
     engine.jumpToWord(99);
     expect(engine.getSnapshot().wordIndex).toBe(1);
   });
+
+  it('replaces active words via setWords and resets round state', () => {
+    const engine = new SpellingEngine(TEST_WORDS, createFixedRng());
+    engine.submitLetter('c');
+    expect(engine.getSnapshot().typedLetters).toEqual(['c']);
+
+    engine.setWords([
+      {
+        id: 'new-star',
+        word: 'star',
+        hint: 'Night sky',
+        sentence: 'The star is bright.',
+        difficulty: 'easy',
+        emoji: '⭐',
+      },
+    ]);
+
+    const snap = engine.getSnapshot();
+    expect(snap.totalWords).toBe(1);
+    expect(snap.currentEntry.word).toBe('star');
+    expect(snap.typedLetters).toEqual([]);
+    expect(snap.score).toBe(0);
+  });
 });

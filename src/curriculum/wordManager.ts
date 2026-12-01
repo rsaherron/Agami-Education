@@ -1,0 +1,342 @@
+import { STARTER_WORDS, type DifficultyTier, type WordEntry } from './wordList';
+
+export type DifficultyFilter = 'all' | DifficultyTier;
+
+export interface WordDraft {
+  word: string;
+  hint?: string;
+  sentence?: string;
+  difficulty?: DifficultyTier;
+  emoji?: string;
+  iconId?: string;
+}
+
+export interface WordExportPayload {
+  version: 1;
+  exportedAt: string;
+  words: WordEntry[];
+}
+
+export type WordMutationResult =
+  | { ok: true; entry: WordEntry }
+  | { ok: false; error: string };
+
+export type WordRemoveResult =
+  | { ok: true }
+  | { ok: false; error: string };
+
+export type WordImportResult =
+  | { ok: true; count: number; words: WordEntry[] }
+  | { ok: false; error: string };
+
+export type FilterChangeResult =
+  | { ok: true; words: WordEntry[] }
+  | { ok: false; error: string };
+
+const VALID_DIFFICULTIES: ReadonlySet<DifficultyTier> = new Set([
+  'easy',
+  'medium',
+  'hard',
+]);
+
+function isDifficultyTier(value: unknown): value is DifficultyTier {
+  return typeof value === 'string' && VALID_DIFFICULTIES.has(value as DifficultyTier);
+}
+
+function createWordId(word: string, existingIds: ReadonlySet<string>): string {
+  const base = `custom-${word}`;
+  if (!existingIds.has(base)) {
+    return base;
+  }
+  let suffix = 2;
+  while (existingIds.has(`${base}-${suffix}`)) {
+    suffix += 1;
+  }
+  return `${base}-${suffix}`;
+}
+
+export function normalizeWordDraft(
+  draft: WordDraft,
+  id: string,
+): { ok: true; entry: WordEntry } | { ok: false; error: string } {
+  const cleanWord = draft.word.trim().toLowerCase();
+  if (!cleanWord) {
+    return { ok: false, error: 'Word is required.' };
+  }
+  if (!/^[a-z]+$/.test(cleanWord)) {
+    return { ok: false, error: 'Word must contain only letters A–Z.' };
+  }
+  if (cleanWord.length > 20) {
+    return { ok: false, error: 'Word must be 20 letters or fewer.' };
+  }
+
+  const difficulty: DifficultyTier = isDifficultyTier(draft.difficulty)
+    ? draft.difficulty
+    : cleanWord.length <= 4
+      ? 'easy'
+      : cleanWord.length <= 6
+        ? 'medium'
+        : 'hard';
+
+  const cleanHint = draft.hint?.trim() || `Spell the word "${cleanWord}".`;
+  const cleanSentence = draft.sentence?.trim() || '';
+  const cleanEmoji = draft.emoji?.trim() || '📝';
+
+  return {
+    ok: true,
+    entry: {
+      id,
+      word: cleanWord,
+      hint: cleanHint,
+      sentence: cleanSentence,
+      difficulty,
+      emoji: cleanEmoji,
+      ...(draft.iconId?.trim() ? { iconId: draft.iconId.trim() } : {}),
+    },
+  };
+}
+
+/**
+ * Manages teacher-editable word lists, difficulty filtering, and JSON import/export
+ * independently of any UI or rendering framework.
+ */
+export class WordManager {
+  private words: WordEntry[];
+  private filter: DifficultyFilter = 'all';
+  private listeners = new Set<() => void>();
+
+  constructor(initialWords: readonly WordEntry[] = STARTER_WORDS) {
+    if (initialWords.length === 0) {
+      throw new Error('WordManager requires at least one initial word.');
+    }
+    this.words = initialWords.map((w) => ({ ...w }));
+  }
+
+  public getAllWords(): WordEntry[] {
+    return this.words.map((w) => ({ ...w }));
+  }
+
+  public getDifficultyFilter(): DifficultyFilter {
+    return this.filter;
+  }
+
+  public getWordsForFilter(filter: DifficultyFilter): WordEntry[] {
+    if (filter === 'all') {
+      return this.getAllWords();
+    }
+    return this.words
+      .filter((w) => w.difficulty === filter)
+      .map((w) => ({ ...w }));
+  }
+
+  public getActiveWords(): WordEntry[] {
+    const filtered = this.getWordsForFilter(this.filter);
+    return filtered.length > 0 ? filtered : this.getAllWords();
+  }
+
+  public setDifficultyFilter(filter: DifficultyFilter): FilterChangeResult {
+    const matching = this.getWordsForFilter(filter);
+    if (matching.length === 0) {
+      return {
+        ok: false,
+        error: `No words in the "${filter}" tier yet.`,
+      };
+    }
+    this.filter = filter;
+    this.notify();
+    return { ok: true, words: matching };
+  }
+
+  public addWord(draft: WordDraft): WordMutationResult {
+    const existingIds = new Set(this.words.map((w) => w.id));
+    const normalized = normalizeWordDraft(
+      draft,
+      createWordId(draft.word.trim().toLowerCase(), existingIds),
+    );
+    if (!normalized.ok) {
+      return normalized;
+    }
+
+    const duplicate = this.words.some((w) => w.word === normalized.entry.word);
+    if (duplicate) {
+      return {
+        ok: false,
+        error: `"${normalized.entry.word}" is already in the word list.`,
+      };
+    }
+
+    this.words.push(normalized.entry);
+    this.notify();
+    return { ok: true, entry: { ...normalized.entry } };
+  }
+
+  public updateWord(id: string, draft: WordDraft): WordMutationResult {
+    const index = this.words.findIndex((w) => w.id === id);
+    if (index === -1) {
+      return { ok: false, error: 'Word not found.' };
+    }
+
+    const normalized = normalizeWordDraft(draft, id);
+    if (!normalized.ok) {
+      return normalized;
+    }
+
+    const duplicate = this.words.some(
+      (w, idx) => idx !== index && w.word === normalized.entry.word,
+    );
+    if (duplicate) {
+      return {
+        ok: false,
+        error: `Another entry already uses "${normalized.entry.word}".`,
+      };
+    }
+
+    this.words[index] = normalized.entry;
+    this.ensureNonEmptyFilter();
+    this.notify();
+    return { ok: true, entry: { ...normalized.entry } };
+  }
+
+  public removeWord(id: string): WordRemoveResult {
+    if (this.words.length <= 1) {
+      return {
+        ok: false,
+        error: 'At least one word must remain in the list.',
+      };
+    }
+
+    const index = this.words.findIndex((w) => w.id === id);
+    if (index === -1) {
+      return { ok: false, error: 'Word not found.' };
+    }
+
+    this.words.splice(index, 1);
+    this.ensureNonEmptyFilter();
+    this.notify();
+    return { ok: true };
+  }
+
+  public replaceWords(words: readonly WordEntry[]): void {
+    if (words.length === 0) {
+      throw new Error('Cannot replace word list with an empty array.');
+    }
+    this.words = words.map((w) => ({ ...w }));
+    this.ensureNonEmptyFilter();
+    this.notify();
+  }
+
+  public resetToStarterWords(): void {
+    this.filter = 'all';
+    this.words = STARTER_WORDS.map((w) => ({ ...w }));
+    this.notify();
+  }
+
+  public exportToJson(): string {
+    const payload: WordExportPayload = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      words: this.getAllWords(),
+    };
+    return JSON.stringify(payload, null, 2);
+  }
+
+  public importFromJson(jsonText: string): WordImportResult {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(jsonText);
+    } catch {
+      return { ok: false, error: 'Invalid JSON file.' };
+    }
+
+    const rawList = Array.isArray(parsed)
+      ? parsed
+      : typeof parsed === 'object' &&
+          parsed !== null &&
+          Array.isArray((parsed as { words?: unknown }).words)
+        ? (parsed as { words: unknown[] }).words
+        : null;
+
+    if (!rawList || rawList.length === 0) {
+      return {
+        ok: false,
+        error: 'JSON must contain a non-empty "words" array.',
+      };
+    }
+
+    const imported: WordEntry[] = [];
+    const seenWords = new Set<string>();
+    const seenIds = new Set<string>();
+
+    for (let i = 0; i < rawList.length; i += 1) {
+      const item = rawList[i];
+      if (typeof item !== 'object' || item === null) {
+        return { ok: false, error: `Entry #${i + 1} is not a valid object.` };
+      }
+
+      const raw = item as Record<string, unknown>;
+      const rawWord = typeof raw.word === 'string' ? raw.word : '';
+      const rawId =
+        typeof raw.id === 'string' && raw.id.trim()
+          ? raw.id.trim()
+          : createWordId(rawWord.trim().toLowerCase() || `item-${i + 1}`, seenIds);
+
+      const normalized = normalizeWordDraft(
+        {
+          word: rawWord,
+          hint: typeof raw.hint === 'string' ? raw.hint : undefined,
+          sentence: typeof raw.sentence === 'string' ? raw.sentence : undefined,
+          difficulty: isDifficultyTier(raw.difficulty) ? raw.difficulty : undefined,
+          emoji: typeof raw.emoji === 'string' ? raw.emoji : undefined,
+          iconId: typeof raw.iconId === 'string' ? raw.iconId : undefined,
+        },
+        seenIds.has(rawId) ? createWordId(rawWord.trim().toLowerCase(), seenIds) : rawId,
+      );
+
+      if (!normalized.ok) {
+        return {
+          ok: false,
+          error: `Entry #${i + 1}: ${normalized.error}`,
+        };
+      }
+
+      if (seenWords.has(normalized.entry.word)) {
+        return {
+          ok: false,
+          error: `Duplicate word "${normalized.entry.word}" in imported JSON.`,
+        };
+      }
+
+      seenWords.add(normalized.entry.word);
+      seenIds.add(normalized.entry.id);
+      imported.push(normalized.entry);
+    }
+
+    this.filter = 'all';
+    this.words = imported;
+    this.notify();
+    return {
+      ok: true,
+      count: imported.length,
+      words: this.getAllWords(),
+    };
+  }
+
+  public onChange(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private ensureNonEmptyFilter(): void {
+    if (this.filter !== 'all' && this.getWordsForFilter(this.filter).length === 0) {
+      this.filter = 'all';
+    }
+  }
+
+  private notify(): void {
+    for (const listener of this.listeners) {
+      listener();
+    }
+  }
+}

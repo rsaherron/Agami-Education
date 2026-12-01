@@ -8,6 +8,8 @@ export interface SpellingSceneDeps {
   sound: SoundEffects;
   speech: SpeechService;
   onStateChange: () => void;
+  onToggleTeacher?: () => void;
+  isTeacherOpen?: () => boolean;
 }
 
 const CANVAS_WIDTH = 960;
@@ -18,6 +20,8 @@ export class SpellingScene extends Phaser.Scene {
   private readonly sfx: SoundEffects;
   private readonly speech: SpeechService;
   private readonly onStateChange: () => void;
+  private readonly onToggleTeacher?: () => void;
+  private readonly isTeacherOpen?: () => boolean;
 
   private progressText!: Phaser.GameObjects.Text;
   private muteLabel!: Phaser.GameObjects.Text;
@@ -37,6 +41,8 @@ export class SpellingScene extends Phaser.Scene {
     this.sfx = deps.sound;
     this.speech = deps.speech;
     this.onStateChange = deps.onStateChange;
+    this.onToggleTeacher = deps.onToggleTeacher;
+    this.isTeacherOpen = deps.isTeacherOpen;
   }
 
   public create(): void {
@@ -97,7 +103,7 @@ export class SpellingScene extends Phaser.Scene {
       .setOrigin(0, 0.5);
 
     this.progressText = this.add
-      .text(815, 34, '', {
+      .text(765, 34, '', {
         fontFamily: 'system-ui, -apple-system, Segoe UI, sans-serif',
         fontSize: '20px',
         color: '#e2e8f0',
@@ -105,18 +111,29 @@ export class SpellingScene extends Phaser.Scene {
       .setOrigin(1, 0.5);
 
     const muteBg = this.add
-      .rectangle(860, 34, 48, 34, 0x2a4073)
+      .rectangle(810, 34, 48, 34, 0x2a4073)
       .setStrokeStyle(1.5, 0x4b6cb7)
       .setInteractive({ useHandCursor: true });
 
     this.muteLabel = this.add
-      .text(860, 34, '🔊', { fontSize: '18px' })
+      .text(810, 34, '🔊', { fontSize: '18px' })
       .setOrigin(0.5);
 
     muteBg.on('pointerdown', () => {
       const muted = this.sfx.toggleMute();
       this.speech.setMuted(muted);
       this.muteLabel.setText(muted ? '🔇' : '🔊');
+    });
+
+    const teacherBg = this.add
+      .rectangle(866, 34, 48, 34, 0x2a4073)
+      .setStrokeStyle(1.5, 0x4b6cb7)
+      .setInteractive({ useHandCursor: true });
+
+    this.add.text(866, 34, '⚙️', { fontSize: '18px' }).setOrigin(0.5);
+
+    teacherBg.on('pointerdown', () => {
+      this.onToggleTeacher?.();
     });
 
     this.add
@@ -424,6 +441,9 @@ export class SpellingScene extends Phaser.Scene {
   }
 
   private handleKeyDown(event: KeyboardEvent): void {
+    if (this.isTeacherOpen?.()) {
+      return;
+    }
     const target = event.target;
     if (
       target instanceof HTMLInputElement ||

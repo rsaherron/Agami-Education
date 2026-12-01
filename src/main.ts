@@ -3,14 +3,16 @@ import { SoundEffects } from './audio/soundEffects';
 import { SpeechService } from './audio/speechService';
 import { SpellingEngine } from './curriculum/spellingEngine';
 import { STARTER_WORDS } from './curriculum/wordList';
+import { WordManager } from './curriculum/wordManager';
 import { SpellingScene } from './scenes/SpellingScene';
-import { DebugOverlay } from './ui/debugOverlay';
+import { TeacherOverlay } from './ui/teacherOverlay';
 
-const engine = new SpellingEngine(STARTER_WORDS);
+const wordManager = new WordManager(STARTER_WORDS);
+const engine = new SpellingEngine(wordManager.getActiveWords());
 const sound = new SoundEffects();
 const speech = new SpeechService();
 
-let overlay: DebugOverlay;
+let overlay: TeacherOverlay;
 let sceneRef: SpellingScene;
 
 sceneRef = new SpellingScene({
@@ -20,12 +22,22 @@ sceneRef = new SpellingScene({
   onStateChange: () => {
     overlay?.sync();
   },
+  onToggleTeacher: () => {
+    overlay?.toggle();
+  },
+  isTeacherOpen: () => overlay?.isVisible() ?? false,
 });
 
-overlay = new DebugOverlay({
+overlay = new TeacherOverlay({
   engine,
+  wordManager,
   speech,
-  onMutate: () => {
+  onWordsUpdated: () => {
+    speech.cancel();
+    engine.setWords(wordManager.getActiveWords());
+    sceneRef.refreshFromEngine();
+  },
+  onEngineMutate: () => {
     sceneRef.refreshFromEngine();
   },
 });

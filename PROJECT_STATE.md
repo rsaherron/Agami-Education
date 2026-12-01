@@ -1,6 +1,6 @@
 # Project State — Spelling Hello World (itch.io)
 
-Last updated: Milestone 1 complete (Web Speech API upgrade, sentence narration, local Git baseline).
+Last updated: Milestone 2 complete (Teacher Word-Management Interface, difficulty tiers, JSON import/export).
 
 ## 1. Project Overview & Core Constraints
 
@@ -30,12 +30,14 @@ spelling-hello-world/
     │   └── speechService.test.ts       # Unit tests for voice selection & SpeechService
     ├── curriculum/
     │   ├── wordList.ts                 # WordEntry model, DifficultyTier, STARTER_WORDS
+    │   ├── wordManager.ts              # Teacher word CRUD, difficulty filter, JSON import/export
+    │   ├── wordManager.test.ts         # Unit tests for WordManager
     │   ├── spellingEngine.ts           # Framework-agnostic spelling state machine
     │   └── spellingEngine.test.ts      # Unit tests for SpellingEngine
     ├── scenes/
     │   └── SpellingScene.ts            # Current Phaser 3 prototype scene (to be replaced in Milestone 4)
     └── ui/
-        └── debugOverlay.ts             # Teacher/Debug overlay (~) with voice/rate/pitch controls
+        └── teacherOverlay.ts           # Teacher Studio (~ or ⚙️) with word CRUD, JSON backup, speech & debug controls
 ```
 
 ---
@@ -80,8 +82,9 @@ export interface SpeechSettings {
   - Added `src/audio/speechService.ts` with native voice ranking (`rankVoices`, `selectBestVoice`), `voiceschanged` handling, child-friendly defaults (`rate: 0.82`, `pitch: 1.08`), `speakWord`, `speakSentence`, and `speakWordAndSentence`.
   - Extended `WordEntry` and `STARTER_WORDS` with `id`, `difficulty`, `sentence`, and `iconId`.
   - Wired **Hear Word** (`Space`) and **Hear Sentence** (`Shift+Space`) buttons into `SpellingScene`, plus voice/rate/pitch controls in `DebugOverlay` (`~`).
-- [ ] **Milestone 2 — Build Teacher Word-Management Interface:**
-  - Teacher overlay to add, edit, remove custom words, sentences, and difficulty tiers, plus JSON import/export.
+- [x] **Milestone 2 — Build Teacher Word-Management Interface:**
+  - Added `src/curriculum/wordManager.ts` (decoupled CRUD, difficulty tier filtering, JSON import/export) and `SpellingEngine.setWords()`.
+  - Replaced `debugOverlay.ts` with `src/ui/teacherOverlay.ts` (accessible via `~` or header `⚙️` button), featuring **Words & Tiers** and **Audio & Debug** tabs, sentence editing, and JSON backup/restore.
 - [ ] **Milestone 3 — Implement Persistent Storage (IndexedDB):**
   - Save-state manager for custom word lists and speech/app settings with iframe-safe fallback.
 - [ ] **Milestone 4 — Child-Friendly HTML/CSS/SVG UI & Celebrations:**

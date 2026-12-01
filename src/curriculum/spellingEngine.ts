@@ -28,7 +28,7 @@ export interface EngineSnapshot {
 const DECOY_POOL = 'abcdefghiklmnoprstuw';
 
 export class SpellingEngine {
-  private readonly words: readonly WordEntry[];
+  private words: WordEntry[];
   private readonly rng: () => number;
 
   private wordIndex = 0;
@@ -45,9 +45,17 @@ export class SpellingEngine {
     if (words.length === 0) {
       throw new Error('SpellingEngine requires at least one word.');
     }
-    this.words = words;
+    this.words = [...words];
     this.rng = rng;
     this.loadWord(0);
+  }
+
+  public setWords(words: readonly WordEntry[]): void {
+    if (words.length === 0) {
+      throw new Error('SpellingEngine requires at least one word.');
+    }
+    this.words = [...words];
+    this.reset();
   }
 
   public getSnapshot(): EngineSnapshot {
