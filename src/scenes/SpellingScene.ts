@@ -12,6 +12,8 @@ export interface SpellingSceneDeps {
   isTeacherOpen?: () => boolean;
 }
 
+const EMOJI_FONT =
+  '"Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", system-ui, sans-serif';
 const CANVAS_WIDTH = 960;
 const CANVAS_HEIGHT = 600;
 
@@ -116,7 +118,11 @@ export class SpellingScene extends Phaser.Scene {
       .setInteractive({ useHandCursor: true });
 
     this.muteLabel = this.add
-      .text(810, 34, '🔊', { fontSize: '18px' })
+      .text(810, 34, '🔊', {
+        fontFamily: EMOJI_FONT,
+        fontSize: '18px',
+        padding: { top: 6, bottom: 4, left: 2, right: 2 },
+      })
       .setOrigin(0.5);
 
     muteBg.on('pointerdown', () => {
@@ -130,7 +136,13 @@ export class SpellingScene extends Phaser.Scene {
       .setStrokeStyle(1.5, 0x4b6cb7)
       .setInteractive({ useHandCursor: true });
 
-    this.add.text(866, 34, '⚙️', { fontSize: '18px' }).setOrigin(0.5);
+    this.add
+      .text(866, 34, '⚙️', {
+        fontFamily: EMOJI_FONT,
+        fontSize: '18px',
+        padding: { top: 6, bottom: 4, left: 2, right: 2 },
+      })
+      .setOrigin(0.5);
 
     teacherBg.on('pointerdown', () => {
       this.onToggleTeacher?.();
@@ -153,7 +165,9 @@ export class SpellingScene extends Phaser.Scene {
   private buildStaticCard(): void {
     this.emojiText = this.add
       .text(CANVAS_WIDTH / 2, 148, '', {
+        fontFamily: EMOJI_FONT,
         fontSize: '64px',
+        padding: { top: 14, bottom: 10, left: 8, right: 8 },
       })
       .setOrigin(0.5);
 
@@ -222,6 +236,7 @@ export class SpellingScene extends Phaser.Scene {
         fontSize: '17px',
         fontStyle: 'bold',
         color: '#ffffff',
+        padding: { top: 5, bottom: 4 },
       })
       .setOrigin(0.5);
     btn.add([pill, pillLabel]);
@@ -389,7 +404,11 @@ export class SpellingScene extends Phaser.Scene {
       .setStrokeStyle(3, 0xffd166);
 
     const trophy = this.add
-      .text(CANVAS_WIDTH / 2, 200, '🏆', { fontSize: '68px' })
+      .text(CANVAS_WIDTH / 2, 200, '🏆', {
+        fontFamily: EMOJI_FONT,
+        fontSize: '68px',
+        padding: { top: 14, bottom: 10, left: 8, right: 8 },
+      })
       .setOrigin(0.5);
 
     const title = this.add

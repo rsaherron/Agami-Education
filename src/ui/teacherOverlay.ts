@@ -607,7 +607,19 @@ export class TeacherOverlay {
       info.append(topLine, sentencePreview);
 
       const speakBtn = this.makeButton('🔊', () => {
-        this.speech.speakWordAndSentence(entry.word, entry.sentence);
+        if (!this.speech.isSupported()) {
+          this.setStatus('Speech synthesis is not supported in this browser.', true);
+          return;
+        }
+        if (this.speech.isMuted()) {
+          this.setStatus('Audio is muted — unmute 🔊 in the header to preview.', true);
+          return;
+        }
+        const ok = this.speech.speakWordAndSentence(entry.word, entry.sentence);
+        this.setStatus(
+          ok ? `Previewing "${entry.word}"...` : `Could not speak "${entry.word}".`,
+          !ok,
+        );
       });
       speakBtn.title = 'Hear word and sentence';
       speakBtn.style.padding = '3px 6px';

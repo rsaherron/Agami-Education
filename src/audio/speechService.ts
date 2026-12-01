@@ -21,6 +21,8 @@ export interface SpeechSynthesisLike {
   getVoices(): readonly VoiceLike[];
   speak(utterance: UtteranceLike): void;
   cancel(): void;
+  resume?(): void;
+  paused?: boolean;
   addEventListener?(type: string, listener: () => void): void;
   removeEventListener?(type: string, listener: () => void): void;
   onvoiceschanged?: (() => void) | null;
@@ -406,6 +408,9 @@ export class SpeechService {
         utterance.onend = () => {
           onEnd();
         };
+      }
+      if (this.synth.paused && typeof this.synth.resume === 'function') {
+        this.synth.resume();
       }
       this.synth.speak(utterance);
       return true;
