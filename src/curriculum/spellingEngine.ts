@@ -30,6 +30,7 @@ const DECOY_POOL = 'abcdefghiklmnoprstuw';
 export class SpellingEngine {
   private words: WordEntry[];
   private readonly rng: () => number;
+  private readonly shuffle: boolean;
 
   private wordIndex = 0;
   private typedLetters: string[] = [];
@@ -41,12 +42,20 @@ export class SpellingEngine {
   private isWordComplete = false;
   private isRoundComplete = false;
 
-  constructor(words: readonly WordEntry[], rng: () => number = Math.random) {
+  constructor(
+    words: readonly WordEntry[],
+    rng: () => number = Math.random,
+    shuffle = false,
+  ) {
     if (words.length === 0) {
       throw new Error('SpellingEngine requires at least one word.');
     }
     this.words = [...words];
     this.rng = rng;
+    this.shuffle = shuffle;
+    if (this.shuffle) {
+      this.shuffleWords();
+    }
     this.loadWord(0);
   }
 
@@ -187,7 +196,17 @@ export class SpellingEngine {
     this.score = 0;
     this.totalMistakes = 0;
     this.isRoundComplete = false;
+    if (this.shuffle) {
+      this.shuffleWords();
+    }
     this.loadWord(0);
+  }
+
+  private shuffleWords(): void {
+    for (let i = this.words.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(this.rng() * (i + 1));
+      [this.words[i], this.words[j]] = [this.words[j], this.words[i]];
+    }
   }
 
   private acceptCorrectLetter(letter: string, target: string): InputOutcome {

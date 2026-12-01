@@ -42,6 +42,8 @@ async function bootstrap(): Promise<void> {
   const initialWords = wordManager.getActiveWords();
   const engine = new SpellingEngine(
     initialWords.length > 0 ? initialWords : wordManager.getAllWords(),
+    Math.random,
+    true,
   );
 
   const persistWords = (): void => {

@@ -158,4 +158,27 @@ describe('SpellingEngine', () => {
     expect(engine.submitLetter("'")).toBe('correct-letter');
     expect(engine.submitLetter('t')).toBe('word-complete');
   });
+
+  it('shuffles word order on init and reset when shuffle is enabled', () => {
+    const manyWords: WordEntry[] = ['one', 'two', 'three', 'four', 'five'].map(
+      (w) => ({
+        id: `id-${w}`,
+        word: w,
+        hint: w,
+        sentence: `${w}.`,
+        difficulty: 'easy',
+        emoji: '📝',
+      }),
+    );
+
+    const engine = new SpellingEngine(manyWords, createFixedRng(0.42), true);
+    const firstOrder = engine.getWords().map((w) => w.word);
+    expect(firstOrder).not.toEqual(['one', 'two', 'three', 'four', 'five']);
+    expect([...firstOrder].sort()).toEqual(['five', 'four', 'one', 'three', 'two']);
+
+    engine.reset();
+    const secondOrder = engine.getWords().map((w) => w.word);
+    expect([...secondOrder].sort()).toEqual(['five', 'four', 'one', 'three', 'two']);
+    expect(secondOrder).not.toEqual(firstOrder);
+  });
 });
