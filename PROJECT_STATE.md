@@ -1,6 +1,6 @@
 # Project State — Spelling Hello World (itch.io)
 
-Last updated: Milestone 4 complete (Pure HTML/CSS/SVG UI, responsive tablet/desktop layout, SVG/CSS celebrations, Phaser 3 removed).
+Last updated: Milestone 5 complete (Lightweight inline SVG word imagery & procedural vector medallions).
 
 ## 1. Project Overview & Core Constraints
 
@@ -38,9 +38,11 @@ spelling-hello-world/
     │   ├── persistenceStore.ts         # IndexedDB save-state manager + iframe-safe memory fallback
     │   └── persistenceStore.test.ts    # Unit tests for PersistenceStore
     └── ui/
-        ├── spellingView.ts             # Pure HTML/CSS/SVG game view (keyboard, tap, celebrations)
+        ├── spellingView.ts             # Pure HTML/CSS/SVG game view (keyboard, tap, per-letter fireworks)
         ├── styles.css                  # Responsive child-friendly theme & keyframe animations
-        └── teacherOverlay.ts           # Teacher Studio (~ or ⚙️) with word CRUD, JSON backup, speech & debug controls
+        ├── teacherOverlay.ts           # Teacher Studio (~ or ⚙️) with word CRUD, JSON backup, speech & debug controls
+        ├── wordArtwork.ts              # Inline SVG illustrations & procedural vector medallions
+        └── wordArtwork.test.ts         # Unit tests for inline SVG artwork resolution & fallback
 ```
 
 ---
@@ -98,7 +100,7 @@ export interface SpeechSettings {
   - Added `IndexedDB` / `Session Only` status badge in `TeacherOverlay`.
 - [x] **Milestone 4 — Child-Friendly HTML/CSS/SVG UI & Celebrations:**
   - Replaced Phaser 3 with `src/ui/spellingView.ts` and `src/ui/styles.css` (responsive desktop/tablet layout, high-contrast typography, on-screen `⌫` backspace button, inline SVG star-burst confetti & victory trophy, reduced-motion support).
-- [ ] **Milestone 5 — Lightweight Inline SVG Word Imagery:**
-  - Inline SVG/vector illustration library mapped via `iconId` for starter and teacher words.
-- [ ] **GitHub Remote Sync (User-deferred):**
-  - Connect local `main` branch to a GitHub remote repository when ready.
+- [x] **Milestone 5 — Lightweight Inline SVG Word Imagery:**
+  - Added `src/ui/wordArtwork.ts` with custom inline SVG vector illustrations for concrete words (`cat`, `sun`, `frog`, `star`, `moon`, `boat`, `apple`, `rocket`, `house`, `school`, `earth`, colors, etc.) and procedural SVG medallions for sight/custom words.
+- [ ] **GitHub Remote Sync (In progress):**
+  - `origin` remote configured (`https://github.com/rsaherron/Agami-Education.git`); awaiting user credential sign-in for `git push -u origin main`.

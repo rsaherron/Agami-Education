@@ -164,12 +164,16 @@ body {
 }
 
 .sq-visual {
-  font-size: clamp(46px, 7vh, 66px);
-  line-height: 1.15;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 64px;
+  min-height: 76px;
+}
+
+.sq-word-svg {
+  width: clamp(68px, 11vh, 92px);
+  height: clamp(68px, 11vh, 92px);
+  filter: drop-shadow(0 6px 12px rgba(5, 10, 26, 0.35));
 }
 
 .sq-hint {
