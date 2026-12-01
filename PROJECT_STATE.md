@@ -1,6 +1,6 @@
 # Project State — Spelling Hello World (itch.io)
 
-Last updated: Milestone 3 complete (IndexedDB persistence with iframe-safe memory fallback).
+Last updated: Milestone 4 complete (Pure HTML/CSS/SVG UI, responsive tablet/desktop layout, SVG/CSS celebrations, Phaser 3 removed).
 
 ## 1. Project Overview & Core Constraints
 
@@ -34,12 +34,12 @@ spelling-hello-world/
     │   ├── wordManager.test.ts         # Unit tests for WordManager
     │   ├── spellingEngine.ts           # Framework-agnostic spelling state machine
     │   └── spellingEngine.test.ts      # Unit tests for SpellingEngine
-    ├── scenes/
-    │   └── SpellingScene.ts            # Current Phaser 3 prototype scene (to be replaced in Milestone 4)
     ├── storage/
     │   ├── persistenceStore.ts         # IndexedDB save-state manager + iframe-safe memory fallback
     │   └── persistenceStore.test.ts    # Unit tests for PersistenceStore
     └── ui/
+        ├── spellingView.ts             # Pure HTML/CSS/SVG game view (keyboard, tap, celebrations)
+        ├── styles.css                  # Responsive child-friendly theme & keyframe animations
         └── teacherOverlay.ts           # Teacher Studio (~ or ⚙️) with word CRUD, JSON backup, speech & debug controls
 ```
 
@@ -96,8 +96,8 @@ export interface SpeechSettings {
 - [x] **Milestone 3 — Implement Persistent Storage (IndexedDB):**
   - Added `src/storage/persistenceStore.ts` (`spelling-hello-world-db` v1 with `wordLists` and `settings` stores) and wired automatic load/save on startup and mutations in `src/main.ts`, with graceful `memory-fallback` for restricted iframes.
   - Added `IndexedDB` / `Session Only` status badge in `TeacherOverlay`.
-- [ ] **Milestone 4 — Child-Friendly HTML/CSS/SVG UI & Celebrations:**
-  - Replace Phaser 3 with a responsive, high-contrast HTML/CSS/SVG interface (<40 KB bundle) and celebratory SVG/CSS animations.
+- [x] **Milestone 4 — Child-Friendly HTML/CSS/SVG UI & Celebrations:**
+  - Replaced Phaser 3 with `src/ui/spellingView.ts` and `src/ui/styles.css` (responsive desktop/tablet layout, high-contrast typography, on-screen `⌫` backspace button, inline SVG star-burst confetti & victory trophy, reduced-motion support).
 - [ ] **Milestone 5 — Lightweight Inline SVG Word Imagery:**
   - Inline SVG/vector illustration library mapped via `iconId` for starter and teacher words.
 - [ ] **GitHub Remote Sync (User-deferred):**

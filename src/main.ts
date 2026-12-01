@@ -1,14 +1,19 @@
-import Phaser from 'phaser';
 import { SoundEffects } from './audio/soundEffects';
 import { SpeechService } from './audio/speechService';
 import { SpellingEngine } from './curriculum/spellingEngine';
 import { STARTER_WORDS } from './curriculum/wordList';
 import { WordManager } from './curriculum/wordManager';
-import { SpellingScene } from './scenes/SpellingScene';
 import { PersistenceStore } from './storage/persistenceStore';
+import { SpellingView } from './ui/spellingView';
 import { TeacherOverlay } from './ui/teacherOverlay';
+import './ui/styles.css';
 
 async function bootstrap(): Promise<void> {
+  const root = document.getElementById('app');
+  if (!root) {
+    throw new Error('Missing #app container.');
+  }
+
   const wordManager = new WordManager(STARTER_WORDS);
   const sound = new SoundEffects();
   const speech = new SpeechService();
@@ -53,9 +58,10 @@ async function bootstrap(): Promise<void> {
   wordManager.onChange(persistWords);
 
   let overlay: TeacherOverlay;
-  let sceneRef: SpellingScene;
+  let view: SpellingView;
 
-  sceneRef = new SpellingScene({
+  view = new SpellingView({
+    root,
     engine,
     sound,
     speech,
@@ -82,28 +88,13 @@ async function bootstrap(): Promise<void> {
       if (activeWords.length > 0) {
         speech.cancel();
         engine.setWords(activeWords);
-        sceneRef.refreshFromEngine();
+        view.refreshFromEngine();
       }
     },
     onEngineMutate: () => {
-      sceneRef.refreshFromEngine();
+      view.refreshFromEngine();
     },
   });
-
-  const config: Phaser.Types.Core.GameConfig = {
-    type: Phaser.AUTO,
-    parent: 'app',
-    width: 960,
-    height: 600,
-    backgroundColor: '#16213e',
-    scale: {
-      mode: Phaser.Scale.FIT,
-      autoCenter: Phaser.Scale.CENTER_BOTH,
-    },
-    scene: [sceneRef],
-  };
-
-  new Phaser.Game(config);
 
   window.addEventListener('keydown', (event) => {
     const target = event.target;
