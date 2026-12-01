@@ -63,8 +63,8 @@ export function normalizeWordDraft(
   if (!cleanWord) {
     return { ok: false, error: 'Word is required.' };
   }
-  if (!/^[a-z]+$/.test(cleanWord)) {
-    return { ok: false, error: 'Word must contain only letters A–Z.' };
+  if (!/^[a-z']+$/.test(cleanWord) || !/[a-z]/.test(cleanWord)) {
+    return { ok: false, error: 'Word must contain only letters A–Z (and optional apostrophe).' };
   }
   if (cleanWord.length > 20) {
     return { ok: false, error: 'Word must be 20 letters or fewer.' };

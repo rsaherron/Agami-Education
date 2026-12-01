@@ -496,7 +496,7 @@ export class SpellingScene extends Phaser.Scene {
       return;
     }
 
-    if (/^[a-zA-Z]$/.test(event.key)) {
+    if (/^[a-zA-Z']$/.test(event.key)) {
       const outcome = this.engine.submitLetter(event.key);
       this.handleInputOutcome(outcome);
     }

@@ -100,4 +100,20 @@ describe('WordManager', () => {
       target.importFromJson('[{"word": "sun"}, {"word": "SUN"}]').ok,
     ).toBe(false);
   });
+
+  it('accepts contractions with apostrophes and ensures all starter words are valid and unique', () => {
+    const manager = new WordManager(STARTER_WORDS);
+    const words = manager.getAllWords();
+    expect(words.length).toBe(104);
+
+    const uniqueWords = new Set(words.map((w) => w.word));
+    expect(uniqueWords.size).toBe(words.length);
+
+    const customContraction = manager.addWord({
+      word: "can't",
+      difficulty: 'medium',
+      sentence: "I can't wait for recess.",
+    });
+    expect(customContraction.ok).toBe(true);
+  });
 });

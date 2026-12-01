@@ -136,4 +136,26 @@ describe('SpellingEngine', () => {
     expect(snap.typedLetters).toEqual([]);
     expect(snap.score).toBe(0);
   });
+
+  it('supports apostrophes in contractions such as don\'t', () => {
+    const engine = new SpellingEngine(
+      [
+        {
+          id: 'test-dont',
+          word: "don't",
+          hint: 'Do not',
+          sentence: "Don't forget!",
+          difficulty: 'medium',
+          emoji: '🪴',
+        },
+      ],
+      createFixedRng(),
+    );
+
+    expect(engine.submitLetter('d')).toBe('correct-letter');
+    expect(engine.submitLetter('o')).toBe('correct-letter');
+    expect(engine.submitLetter('n')).toBe('correct-letter');
+    expect(engine.submitLetter("'")).toBe('correct-letter');
+    expect(engine.submitLetter('t')).toBe('word-complete');
+  });
 });

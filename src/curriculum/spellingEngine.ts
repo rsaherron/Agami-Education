@@ -83,7 +83,7 @@ export class SpellingEngine {
     }
 
     const letter = rawLetter.trim().toLowerCase();
-    if (!/^[a-z]$/.test(letter)) {
+    if (!/^[a-z']$/.test(letter)) {
       return 'ignored';
     }
 
