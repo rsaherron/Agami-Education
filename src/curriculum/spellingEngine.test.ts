@@ -3,8 +3,24 @@ import { SpellingEngine } from './spellingEngine';
 import type { WordEntry } from './wordList';
 
 const TEST_WORDS: WordEntry[] = [
-  { word: 'cat', hint: 'Meow', emoji: '🐱' },
-  { word: 'sun', hint: 'Bright', emoji: '☀️' },
+  {
+    id: 'test-cat',
+    word: 'cat',
+    hint: 'Meow',
+    sentence: 'The cat sat on the mat.',
+    difficulty: 'easy',
+    emoji: '🐱',
+    iconId: 'cat',
+  },
+  {
+    id: 'test-sun',
+    word: 'sun',
+    hint: 'Bright',
+    sentence: 'The sun is warm.',
+    difficulty: 'easy',
+    emoji: '☀️',
+    iconId: 'sun',
+  },
 ];
 
 function createFixedRng(seed = 0.25): () => number {

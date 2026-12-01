@@ -45,22 +45,6 @@ export class SoundEffects {
     });
   }
 
-  public speakWord(word: string): void {
-    if (this.muted || typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      return;
-    }
-    try {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(word);
-      utterance.lang = 'en-US';
-      utterance.rate = 0.85;
-      utterance.pitch = 1.05;
-      window.speechSynthesis.speak(utterance);
-    } catch {
-      // Gracefully ignore speech synthesis errors in restricted iframe/headless contexts
-    }
-  }
-
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
     const AudioCtx =

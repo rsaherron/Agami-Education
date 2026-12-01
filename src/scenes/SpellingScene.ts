@@ -1,10 +1,12 @@
 import Phaser from 'phaser';
 import type { SoundEffects } from '../audio/soundEffects';
+import type { SpeechService } from '../audio/speechService';
 import type { InputOutcome, SpellingEngine } from '../curriculum/spellingEngine';
 
 export interface SpellingSceneDeps {
   engine: SpellingEngine;
   sound: SoundEffects;
+  speech: SpeechService;
   onStateChange: () => void;
 }
 
@@ -14,6 +16,7 @@ const CANVAS_HEIGHT = 600;
 export class SpellingScene extends Phaser.Scene {
   private readonly engine: SpellingEngine;
   private readonly sfx: SoundEffects;
+  private readonly speech: SpeechService;
   private readonly onStateChange: () => void;
 
   private progressText!: Phaser.GameObjects.Text;
@@ -22,6 +25,7 @@ export class SpellingScene extends Phaser.Scene {
   private hintText!: Phaser.GameObjects.Text;
   private feedbackText!: Phaser.GameObjects.Text;
 
+  private audioControlsLayer!: Phaser.GameObjects.Container;
   private dynamicLayer!: Phaser.GameObjects.Container;
   private victoryLayer!: Phaser.GameObjects.Container;
   private tileContainers = new Map<string, Phaser.GameObjects.Container>();
@@ -31,6 +35,7 @@ export class SpellingScene extends Phaser.Scene {
     super({ key: 'SpellingScene' });
     this.engine = deps.engine;
     this.sfx = deps.sound;
+    this.speech = deps.speech;
     this.onStateChange = deps.onStateChange;
   }
 
@@ -110,6 +115,7 @@ export class SpellingScene extends Phaser.Scene {
 
     muteBg.on('pointerdown', () => {
       const muted = this.sfx.toggleMute();
+      this.speech.setMuted(muted);
       this.muteLabel.setText(muted ? '🔇' : '🔊');
     });
 
@@ -117,7 +123,7 @@ export class SpellingScene extends Phaser.Scene {
       .text(
         CANVAS_WIDTH / 2,
         568,
-        'Type on keyboard or click letters  •  Space: Hear Word  •  ~ Teacher Debug',
+        'Type or click letters  •  Space: Hear Word  •  Shift+Space: Hear Sentence  •  ~ Teacher',
         {
           fontFamily: 'system-ui, -apple-system, Segoe UI, sans-serif',
           fontSize: '15px',
@@ -144,30 +150,32 @@ export class SpellingScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    // "Hear Word" pill button
-    const hearBtn = this.add.container(CANVAS_WIDTH / 2, 266);
-    const pill = this.add
-      .rectangle(0, 0, 176, 40, 0x2b59c3)
-      .setStrokeStyle(2, 0x60a5fa)
-      .setInteractive({ useHandCursor: true });
-    const pillLabel = this.add
-      .text(0, 0, '🔊  Hear Word', {
-        fontFamily: 'system-ui, -apple-system, Segoe UI, sans-serif',
-        fontSize: '17px',
-        fontStyle: 'bold',
-        color: '#ffffff',
-      })
-      .setOrigin(0.5);
-    hearBtn.add([pill, pillLabel]);
-
-    pill.on('pointerover', () => pill.setFillStyle(0x3b6ee0));
-    pill.on('pointerout', () => pill.setFillStyle(0x2b59c3));
-    pill.on('pointerdown', () => {
-      const snap = this.engine.getSnapshot();
-      if (!snap.isRoundComplete) {
-        this.sfx.speakWord(snap.currentEntry.word);
-      }
-    });
+    this.audioControlsLayer = this.add.container(0, 0);
+    const hearWordBtn = this.createPillButton(
+      CANVAS_WIDTH / 2 - 110,
+      266,
+      190,
+      '🔊  Hear Word',
+      () => {
+        const snap = this.engine.getSnapshot();
+        if (!snap.isRoundComplete) {
+          this.speech.speakWord(snap.currentEntry.word);
+        }
+      },
+    );
+    const hearSentenceBtn = this.createPillButton(
+      CANVAS_WIDTH / 2 + 110,
+      266,
+      210,
+      '📖  Hear Sentence',
+      () => {
+        const snap = this.engine.getSnapshot();
+        if (!snap.isRoundComplete) {
+          this.speakCurrentSentenceOrWord();
+        }
+      },
+    );
+    this.audioControlsLayer.add([hearWordBtn, hearSentenceBtn]);
 
     this.feedbackText = this.add
       .text(CANVAS_WIDTH / 2, 404, '', {
@@ -177,6 +185,47 @@ export class SpellingScene extends Phaser.Scene {
         color: '#06d6a0',
       })
       .setOrigin(0.5);
+  }
+
+  private createPillButton(
+    x: number,
+    y: number,
+    width: number,
+    label: string,
+    onClick: () => void,
+  ): Phaser.GameObjects.Container {
+    const btn = this.add.container(x, y);
+    const pill = this.add
+      .rectangle(0, 0, width, 40, 0x2b59c3)
+      .setStrokeStyle(2, 0x60a5fa)
+      .setInteractive({ useHandCursor: true });
+    const pillLabel = this.add
+      .text(0, 0, label, {
+        fontFamily: 'system-ui, -apple-system, Segoe UI, sans-serif',
+        fontSize: '17px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+      })
+      .setOrigin(0.5);
+    btn.add([pill, pillLabel]);
+
+    pill.on('pointerover', () => pill.setFillStyle(0x3b6ee0));
+    pill.on('pointerout', () => pill.setFillStyle(0x2b59c3));
+    pill.on('pointerdown', onClick);
+    return btn;
+  }
+
+  private speakCurrentSentenceOrWord(): void {
+    const snap = this.engine.getSnapshot();
+    if (snap.isRoundComplete) {
+      return;
+    }
+    const { word, sentence } = snap.currentEntry;
+    if (sentence && sentence.trim()) {
+      this.speech.speakSentence(sentence);
+    } else {
+      this.speech.speakWord(word);
+    }
   }
 
   private renderState(): void {
@@ -192,6 +241,7 @@ export class SpellingScene extends Phaser.Scene {
     if (snap.isRoundComplete) {
       this.emojiText.setVisible(false);
       this.hintText.setVisible(false);
+      this.audioControlsLayer.setVisible(false);
       this.feedbackText.setVisible(false);
       this.renderVictoryScreen(snap.score, snap.totalMistakes, snap.totalWords);
       this.onStateChange();
@@ -200,6 +250,7 @@ export class SpellingScene extends Phaser.Scene {
 
     this.emojiText.setVisible(true).setText(snap.currentEntry.emoji);
     this.hintText.setVisible(true).setText(snap.currentEntry.hint);
+    this.audioControlsLayer.setVisible(true);
     this.feedbackText.setVisible(true);
 
     this.renderLetterSlots(snap.currentEntry.word, snap.typedLetters, snap.isWordComplete);
@@ -363,6 +414,7 @@ export class SpellingScene extends Phaser.Scene {
     playBtnBg.on('pointerover', () => playBtnBg.setFillStyle(0x2ee6b5));
     playBtnBg.on('pointerout', () => playBtnBg.setFillStyle(0x06d6a0));
     playBtnBg.on('pointerdown', () => {
+      this.speech.cancel();
       this.engine.reset();
       this.feedbackText.setText('');
       this.renderState();
@@ -372,6 +424,14 @@ export class SpellingScene extends Phaser.Scene {
   }
 
   private handleKeyDown(event: KeyboardEvent): void {
+    const target = event.target;
+    if (
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLSelectElement ||
+      target instanceof HTMLTextAreaElement
+    ) {
+      return;
+    }
     if (event.ctrlKey || event.metaKey || event.altKey) {
       return;
     }
@@ -383,6 +443,7 @@ export class SpellingScene extends Phaser.Scene {
 
     if (snap.isRoundComplete) {
       if (event.key === 'Enter') {
+        this.speech.cancel();
         this.engine.reset();
         this.feedbackText.setText('');
         this.renderState();
@@ -399,7 +460,11 @@ export class SpellingScene extends Phaser.Scene {
 
     if (event.key === ' ') {
       event.preventDefault();
-      this.sfx.speakWord(snap.currentEntry.word);
+      if (event.shiftKey) {
+        this.speakCurrentSentenceOrWord();
+      } else {
+        this.speech.speakWord(snap.currentEntry.word);
+      }
       return;
     }
 
@@ -464,6 +529,7 @@ export class SpellingScene extends Phaser.Scene {
 
   private advanceFromCompletedWord(): void {
     this.cancelAutoAdvance();
+    this.speech.cancel();
     this.engine.advanceToNextWord();
     this.feedbackText.setText('');
     if (this.engine.getSnapshot().isRoundComplete) {
