@@ -65,6 +65,11 @@ export class TeacherOverlay {
 
     this.root = document.createElement('div');
     this.root.id = 'teacher-overlay';
+    for (const evtName of ['pointerdown', 'mousedown', 'touchstart', 'click'] as const) {
+      this.root.addEventListener(evtName, (event) => {
+        event.stopPropagation();
+      });
+    }
     Object.assign(this.root.style, {
       position: 'fixed',
       top: '12px',

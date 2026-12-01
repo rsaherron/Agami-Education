@@ -129,6 +129,7 @@ export class SpellingScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     muteBg.on('pointerdown', () => {
+      if (this.isTeacherOpen?.()) return;
       const muted = this.sfx.toggleMute();
       this.speech.setMuted(muted);
       this.muteLabel.setText(muted ? '🔇' : '🔊');
@@ -149,6 +150,7 @@ export class SpellingScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     teacherBg.on('pointerdown', () => {
+      if (this.isTeacherOpen?.()) return;
       this.onToggleTeacher?.();
     });
 
