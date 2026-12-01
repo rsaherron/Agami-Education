@@ -108,4 +108,8 @@ npm run pack:itch
 
 ---
 
-© **Agami Games** — *Agami Education*
+## License
+
+This project is licensed under the [MIT License](LICENSE).
+
+© 2026 **Agami Games** — *Agami Education*
