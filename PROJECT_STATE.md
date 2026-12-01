@@ -1,6 +1,6 @@
 # Project State — Spelling Hello World (itch.io)
 
-Last updated: Milestone 5 complete (Lightweight inline SVG word imagery & procedural vector medallions).
+Last updated: Plain emoji visual cues restored, randomized word order per round enabled.
 
 ## 1. Project Overview & Core Constraints
 
@@ -40,9 +40,7 @@ spelling-hello-world/
     └── ui/
         ├── spellingView.ts             # Pure HTML/CSS/SVG game view (keyboard, tap, per-letter fireworks)
         ├── styles.css                  # Responsive child-friendly theme & keyframe animations
-        ├── teacherOverlay.ts           # Teacher Studio (~ or ⚙️) with word CRUD, JSON backup, speech & debug controls
-        ├── wordArtwork.ts              # Inline SVG illustrations & procedural vector medallions
-        └── wordArtwork.test.ts         # Unit tests for inline SVG artwork resolution & fallback
+        └── teacherOverlay.ts           # Teacher Studio (~ or ⚙️) with word CRUD, JSON backup, speech & debug controls
 ```
 
 ---
@@ -100,7 +98,7 @@ export interface SpeechSettings {
   - Added `IndexedDB` / `Session Only` status badge in `TeacherOverlay`.
 - [x] **Milestone 4 — Child-Friendly HTML/CSS/SVG UI & Celebrations:**
   - Replaced Phaser 3 with `src/ui/spellingView.ts` and `src/ui/styles.css` (responsive desktop/tablet layout, high-contrast typography, on-screen `⌫` backspace button, inline SVG star-burst confetti & victory trophy, reduced-motion support).
-- [x] **Milestone 5 — Lightweight Inline SVG Word Imagery:**
-  - Added `src/ui/wordArtwork.ts` with custom inline SVG vector illustrations for concrete words (`cat`, `sun`, `frog`, `star`, `moon`, `boat`, `apple`, `rocket`, `house`, `school`, `earth`, colors, etc.) and procedural SVG medallions for sight/custom words.
+- [x] **Word Visual Cues:**
+  - Uses lightweight native emoji cues per word (`WordEntry.emoji`) rendered cleanly in HTML/CSS for a consistent visual style (custom SVG artwork library removed per user preference).
 - [ ] **GitHub Remote Sync (In progress):**
   - `origin` remote configured (`https://github.com/rsaherron/Agami-Education.git`); awaiting user credential sign-in for `git push -u origin main`.

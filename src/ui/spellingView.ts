@@ -1,7 +1,6 @@
 import type { SoundEffects } from '../audio/soundEffects';
 import type { SpeechService } from '../audio/speechService';
 import type { InputOutcome, SpellingEngine } from '../curriculum/spellingEngine';
-import { createWordVisualElement } from './wordArtwork';
 
 export interface SpellingViewDeps {
   root: HTMLElement;
@@ -179,7 +178,7 @@ export class SpellingView {
 
     const visual = document.createElement('div');
     visual.className = 'sq-visual';
-    visual.appendChild(createWordVisualElement(snap.currentEntry));
+    visual.textContent = snap.currentEntry.emoji;
     fragment.appendChild(visual);
 
     const hint = document.createElement('p');
