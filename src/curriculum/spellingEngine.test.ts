@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest';
+import { SpellingEngine } from './spellingEngine';
+import type { WordEntry } from './wordList';
+
+const TEST_WORDS: WordEntry[] = [
+  { word: 'cat', hint: 'Meow', emoji: '🐱' },
+  { word: 'sun', hint: 'Bright', emoji: '☀️' },
+];
+
+function createFixedRng(seed = 0.25): () => number {
+  let state = seed;
+  return () => {
+    state = (state * 9301 + 49297) % 233280;
+    return state / 233280;
+  };
+}
+
+describe('SpellingEngine', () => {
+  it('initializes with the first word and includes all required letters plus decoys', () => {
+    const engine = new SpellingEngine(TEST_WORDS, createFixedRng());
+    const snap = engine.getSnapshot();
+
+    expect(snap.wordIndex).toBe(0);
+    expect(snap.currentEntry.word).toBe('cat');
+    expect(snap.typedLetters).toEqual([]);
+    expect(snap.tiles.length).toBe(5); // 3 word letters + 2 decoys
+
+    const tileLetters = snap.tiles.map((t) => t.letter);
+    expect(tileLetters).toContain('c');
+    expect(tileLetters).toContain('a');
+    expect(tileLetters).toContain('t');
+  });
+
+  it('tracks correct letters, mistakes, and word completion via keyboard input', () => {
+    const engine = new SpellingEngine(TEST_WORDS, createFixedRng());
+
+    expect(engine.submitLetter('x')).toBe('wrong-letter');
+    expect(engine.getSnapshot().mistakesOnWord).toBe(1);
+    expect(engine.getSnapshot().typedLetters).toEqual([]);
+
+    expect(engine.submitLetter('C')).toBe('correct-letter');
+    expect(engine.submitLetter('a')).toBe('correct-letter');
+    expect(engine.submitLetter('t')).toBe('word-complete');
+
+    const snap = engine.getSnapshot();
+    expect(snap.isWordComplete).toBe(true);
+    expect(snap.score).toBe(5); // 5 points when mistakes > 0
+  });
+
+  it('awards full points for a mistake-free word and handles tile clicks + backspace', () => {
+    const engine = new SpellingEngine(TEST_WORDS, createFixedRng());
+    const tiles = engine.getSnapshot().tiles;
+
+    const cTile = tiles.find((t) => t.letter === 'c')!;
+    const aTile = tiles.find((t) => t.letter === 'a')!;
+    const tTile = tiles.find((t) => t.letter === 't')!;
+
+    expect(engine.submitTile(cTile.id)).toBe('correct-letter');
+    expect(engine.getSnapshot().tiles.find((t) => t.id === cTile.id)?.used).toBe(true);
+
+    expect(engine.backspace()).toBe(true);
+    expect(engine.getSnapshot().typedLetters).toEqual([]);
+    expect(engine.getSnapshot().tiles.find((t) => t.id === cTile.id)?.used).toBe(false);
+
+    expect(engine.submitTile(cTile.id)).toBe('correct-letter');
+    expect(engine.submitTile(aTile.id)).toBe('correct-letter');
+    expect(engine.submitTile(tTile.id)).toBe('word-complete');
+    expect(engine.getSnapshot().score).toBe(10);
+  });
+
+  it('advances across words, finishes the round, and resets cleanly', () => {
+    const engine = new SpellingEngine(TEST_WORDS, createFixedRng());
+
+    engine.revealCurrentWord();
+    expect(engine.getSnapshot().isWordComplete).toBe(true);
+
+    engine.advanceToNextWord();
+    expect(engine.getSnapshot().wordIndex).toBe(1);
+    expect(engine.getSnapshot().currentEntry.word).toBe('sun');
+
+    engine.skipWord();
+    expect(engine.getSnapshot().isRoundComplete).toBe(true);
+
+    engine.reset();
+    const snap = engine.getSnapshot();
+    expect(snap.wordIndex).toBe(0);
+    expect(snap.score).toBe(0);
+    expect(snap.totalMistakes).toBe(0);
+    expect(snap.isRoundComplete).toBe(false);
+  });
+
+  it('supports jumping directly to a word index for debug playtesting', () => {
+    const engine = new SpellingEngine(TEST_WORDS, createFixedRng());
+    engine.jumpToWord(1);
+    expect(engine.getSnapshot().currentEntry.word).toBe('sun');
+
+    engine.jumpToWord(99);
+    expect(engine.getSnapshot().wordIndex).toBe(1);
+  });
+});

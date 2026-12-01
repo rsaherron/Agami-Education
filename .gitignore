@@ -1,0 +1,5 @@
+.tools/
+.npm-cache/
+node_modules/
+dist/
+release/
