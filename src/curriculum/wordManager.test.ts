@@ -116,4 +116,23 @@ describe('WordManager', () => {
     });
     expect(customContraction.ok).toBe(true);
   });
+
+  it('toggles individual words and all words on/off for targeted test sets', () => {
+    const manager = new WordManager(STARTER_WORDS.slice(0, 3));
+    const all = manager.getAllWords();
+
+    expect(manager.getActiveWords()).toHaveLength(3);
+
+    // Toggle all off
+    expect(manager.toggleAllEnabled()).toBe(false);
+    expect(manager.getActiveWords()).toHaveLength(0);
+
+    // Enable just one word to test
+    expect(manager.setWordEnabled(all[1].id, true).ok).toBe(true);
+    expect(manager.getActiveWords().map((w) => w.id)).toEqual([all[1].id]);
+
+    // Toggle all when partially enabled turns all back on
+    expect(manager.toggleAllEnabled()).toBe(true);
+    expect(manager.getActiveWords()).toHaveLength(3);
+  });
 });

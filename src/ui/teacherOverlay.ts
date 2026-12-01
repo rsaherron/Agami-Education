@@ -37,6 +37,8 @@ export class TeacherOverlay {
   private readonly saveWordBtn: HTMLButtonElement;
   private readonly cancelEditBtn: HTMLButtonElement;
   private readonly statusMsgEl: HTMLDivElement;
+  private readonly enabledCountEl: HTMLSpanElement;
+  private readonly toggleAllBtn: HTMLButtonElement;
   private readonly wordListEl: HTMLDivElement;
   private readonly importInput: HTMLInputElement;
 
@@ -206,6 +208,29 @@ export class TeacherOverlay {
     });
     formBox.appendChild(this.statusMsgEl);
     this.wordsPanel.appendChild(formBox);
+
+    // List Toolbar (Enabled count + Toggle All)
+    const listToolbar = document.createElement('div');
+    Object.assign(listToolbar.style, {
+      display: 'flex',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      padding: '2px 2px',
+    });
+
+    this.enabledCountEl = document.createElement('span');
+    Object.assign(this.enabledCountEl.style, {
+      fontSize: '12px',
+      color: '#cbd5e1',
+      fontWeight: '600',
+    });
+
+    this.toggleAllBtn = this.makeButton('Toggle All', () => this.handleToggleAll());
+    this.toggleAllBtn.style.fontSize = '11px';
+    this.toggleAllBtn.style.padding = '3px 9px';
+
+    listToolbar.append(this.enabledCountEl, this.toggleAllBtn);
+    this.wordsPanel.appendChild(listToolbar);
 
     // Word List
     this.wordListEl = document.createElement('div');
@@ -482,12 +507,24 @@ export class TeacherOverlay {
     this.wordListEl.innerHTML = '';
     const allWords = this.wordManager.getAllWords();
     const activeFilter = this.wordManager.getDifficultyFilter();
-    const visibleWords =
+    const visibleWords = (
       activeFilter === 'all'
         ? allWords
-        : allWords.filter((w) => w.difficulty === activeFilter);
+        : allWords.filter((w) => w.difficulty === activeFilter)
+    ).sort((a, b) => a.word.localeCompare(b.word));
+
+    const enabledInView = visibleWords.filter((w) =>
+      this.wordManager.isWordEnabled(w),
+    ).length;
+    this.enabledCountEl.textContent = `A–Z List • Enabled: ${enabledInView} / ${visibleWords.length}`;
+    const allEnabledInView =
+      visibleWords.length > 0 && enabledInView === visibleWords.length;
+    this.toggleAllBtn.textContent = allEnabledInView
+      ? 'Toggle All (Off)'
+      : 'Toggle All (On)';
 
     for (const entry of visibleWords) {
+      const enabled = this.wordManager.isWordEnabled(entry);
       const row = document.createElement('div');
       Object.assign(row.style, {
         display: 'flex',
@@ -497,6 +534,29 @@ export class TeacherOverlay {
         background: 'rgba(30, 41, 59, 0.75)',
         border: '1px solid #334155',
         borderRadius: '6px',
+        opacity: enabled ? '1' : '0.55',
+      });
+
+      const toggleBox = document.createElement('input');
+      toggleBox.type = 'checkbox';
+      toggleBox.checked = enabled;
+      toggleBox.title = enabled
+        ? `Disable "${entry.word}"`
+        : `Enable "${entry.word}"`;
+      Object.assign(toggleBox.style, {
+        cursor: 'pointer',
+        accentColor: '#38bdf8',
+        width: '15px',
+        height: '15px',
+        margin: '0',
+      });
+      toggleBox.addEventListener('change', () => {
+        this.wordManager.setWordEnabled(entry.id, toggleBox.checked);
+        this.notifyWordsChanged(
+          toggleBox.checked
+            ? `Enabled "${entry.word}".`
+            : `Disabled "${entry.word}".`,
+        );
       });
 
       const emoji = document.createElement('span');
@@ -564,9 +624,30 @@ export class TeacherOverlay {
         deleteBtn.style.opacity = '0.4';
       }
 
-      row.append(emoji, info, speakBtn, editBtn, deleteBtn);
+      row.append(toggleBox, emoji, info, speakBtn, editBtn, deleteBtn);
       this.wordListEl.appendChild(row);
     }
+  }
+
+  private handleToggleAll(): void {
+    const nextEnabled = this.wordManager.toggleAllEnabled();
+    this.notifyWordsChanged(
+      nextEnabled ? 'Turned all words on.' : 'Turned all words off.',
+    );
+  }
+
+  private notifyWordsChanged(defaultMsg: string): void {
+    const activeCount = this.wordManager.getActiveWords().length;
+    if (activeCount === 0) {
+      this.setStatus(
+        '0 words enabled — check at least 1 word to update the active round.',
+        true,
+      );
+    } else {
+      this.setStatus(defaultMsg, false);
+    }
+    this.onWordsUpdated();
+    this.renderWordsSection();
   }
 
   private startEdit(entry: WordEntry): void {

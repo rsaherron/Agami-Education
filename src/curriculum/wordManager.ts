@@ -9,6 +9,7 @@ export interface WordDraft {
   difficulty?: DifficultyTier;
   emoji?: string;
   iconId?: string;
+  enabled?: boolean;
 }
 
 export interface WordExportPayload {
@@ -91,6 +92,7 @@ export function normalizeWordDraft(
       sentence: cleanSentence,
       difficulty,
       emoji: cleanEmoji,
+      enabled: draft.enabled !== false,
       ...(draft.iconId?.trim() ? { iconId: draft.iconId.trim() } : {}),
     },
   };
@@ -129,9 +131,42 @@ export class WordManager {
       .map((w) => ({ ...w }));
   }
 
+  public isWordEnabled(entry: Pick<WordEntry, 'enabled'>): boolean {
+    return entry.enabled !== false;
+  }
+
+  public getEnabledWords(filter: DifficultyFilter = this.filter): WordEntry[] {
+    return this.getWordsForFilter(filter).filter((w) => this.isWordEnabled(w));
+  }
+
   public getActiveWords(): WordEntry[] {
-    const filtered = this.getWordsForFilter(this.filter);
-    return filtered.length > 0 ? filtered : this.getAllWords();
+    return this.getEnabledWords(this.filter);
+  }
+
+  public setWordEnabled(id: string, enabled: boolean): WordMutationResult {
+    const entry = this.words.find((w) => w.id === id);
+    if (!entry) {
+      return { ok: false, error: 'Word not found.' };
+    }
+    entry.enabled = enabled;
+    this.notify();
+    return { ok: true, entry: { ...entry } };
+  }
+
+  public toggleAllEnabled(filter: DifficultyFilter = this.filter): boolean {
+    const targetWords =
+      filter === 'all'
+        ? this.words
+        : this.words.filter((w) => w.difficulty === filter);
+    const allCurrentlyEnabled =
+      targetWords.length > 0 && targetWords.every((w) => this.isWordEnabled(w));
+    const nextEnabled = !allCurrentlyEnabled;
+
+    for (const w of targetWords) {
+      w.enabled = nextEnabled;
+    }
+    this.notify();
+    return nextEnabled;
   }
 
   public setDifficultyFilter(filter: DifficultyFilter): FilterChangeResult {
@@ -176,7 +211,10 @@ export class WordManager {
       return { ok: false, error: 'Word not found.' };
     }
 
-    const normalized = normalizeWordDraft(draft, id);
+    const normalized = normalizeWordDraft(
+      { enabled: this.words[index].enabled, ...draft },
+      id,
+    );
     if (!normalized.ok) {
       return normalized;
     }
@@ -288,6 +326,7 @@ export class WordManager {
           difficulty: isDifficultyTier(raw.difficulty) ? raw.difficulty : undefined,
           emoji: typeof raw.emoji === 'string' ? raw.emoji : undefined,
           iconId: typeof raw.iconId === 'string' ? raw.iconId : undefined,
+          enabled: typeof raw.enabled === 'boolean' ? raw.enabled : undefined,
         },
         seenIds.has(rawId) ? createWordId(rawWord.trim().toLowerCase(), seenIds) : rawId,
       );

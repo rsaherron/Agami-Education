@@ -33,9 +33,12 @@ overlay = new TeacherOverlay({
   wordManager,
   speech,
   onWordsUpdated: () => {
-    speech.cancel();
-    engine.setWords(wordManager.getActiveWords());
-    sceneRef.refreshFromEngine();
+    const activeWords = wordManager.getActiveWords();
+    if (activeWords.length > 0) {
+      speech.cancel();
+      engine.setWords(activeWords);
+      sceneRef.refreshFromEngine();
+    }
   },
   onEngineMutate: () => {
     sceneRef.refreshFromEngine();

@@ -8,6 +8,7 @@ export interface WordEntry {
   difficulty: DifficultyTier;
   emoji: string;
   iconId?: string;
+  enabled?: boolean;
 }
 
 export const STARTER_WORDS: readonly WordEntry[] = [
