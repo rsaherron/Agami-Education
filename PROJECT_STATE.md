@@ -1,6 +1,6 @@
 # Project State — Spelling Hello World (itch.io)
 
-Last updated: Milestone 2 complete (Teacher Word-Management Interface, difficulty tiers, JSON import/export).
+Last updated: Milestone 3 complete (IndexedDB persistence with iframe-safe memory fallback).
 
 ## 1. Project Overview & Core Constraints
 
@@ -36,6 +36,9 @@ spelling-hello-world/
     │   └── spellingEngine.test.ts      # Unit tests for SpellingEngine
     ├── scenes/
     │   └── SpellingScene.ts            # Current Phaser 3 prototype scene (to be replaced in Milestone 4)
+    ├── storage/
+    │   ├── persistenceStore.ts         # IndexedDB save-state manager + iframe-safe memory fallback
+    │   └── persistenceStore.test.ts    # Unit tests for PersistenceStore
     └── ui/
         └── teacherOverlay.ts           # Teacher Studio (~ or ⚙️) with word CRUD, JSON backup, speech & debug controls
 ```
@@ -70,8 +73,13 @@ export interface SpeechSettings {
 }
 ```
 
-### `IndexedDB` Schema (Planned — Milestone 3)
-- Not yet implemented. Will store custom teacher word lists, difficulty filters, and speech/audio preferences with graceful fallback when third-party iframe storage is restricted.
+### `IndexedDB` Schema (`src/storage/persistenceStore.ts`)
+- **Database Name:** `spelling-hello-world-db` (Version `1`)
+- **Object Store `wordLists`** (`keyPath: 'id'`):
+  - Key `'active'`: `{ id: 'active', words: WordEntry[], difficultyFilter: DifficultyFilter, updatedAt: string }`
+- **Object Store `settings`** (`keyPath: 'id'`):
+  - Key `'app'`: `{ id: 'app', speech: SpeechSettings, muted: boolean, updatedAt: string }`
+- **Fallback:** If `indexedDB` is unavailable or blocked by third-party `<iframe>` storage restrictions (`SecurityError`), `PersistenceStore` falls back to `'memory-fallback'` without throwing.
 
 ---
 
@@ -85,8 +93,9 @@ export interface SpeechSettings {
 - [x] **Milestone 2 — Build Teacher Word-Management Interface:**
   - Added `src/curriculum/wordManager.ts` (decoupled CRUD, difficulty tier filtering, JSON import/export) and `SpellingEngine.setWords()`.
   - Replaced `debugOverlay.ts` with `src/ui/teacherOverlay.ts` (accessible via `~` or header `⚙️` button), featuring **Words & Tiers** and **Audio & Debug** tabs, sentence editing, and JSON backup/restore.
-- [ ] **Milestone 3 — Implement Persistent Storage (IndexedDB):**
-  - Save-state manager for custom word lists and speech/app settings with iframe-safe fallback.
+- [x] **Milestone 3 — Implement Persistent Storage (IndexedDB):**
+  - Added `src/storage/persistenceStore.ts` (`spelling-hello-world-db` v1 with `wordLists` and `settings` stores) and wired automatic load/save on startup and mutations in `src/main.ts`, with graceful `memory-fallback` for restricted iframes.
+  - Added `IndexedDB` / `Session Only` status badge in `TeacherOverlay`.
 - [ ] **Milestone 4 — Child-Friendly HTML/CSS/SVG UI & Celebrations:**
   - Replace Phaser 3 with a responsive, high-contrast HTML/CSS/SVG interface (<40 KB bundle) and celebratory SVG/CSS animations.
 - [ ] **Milestone 5 — Lightweight Inline SVG Word Imagery:**

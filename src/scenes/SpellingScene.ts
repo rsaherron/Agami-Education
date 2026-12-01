@@ -10,6 +10,7 @@ export interface SpellingSceneDeps {
   onStateChange: () => void;
   onToggleTeacher?: () => void;
   isTeacherOpen?: () => boolean;
+  onMuteChange?: (muted: boolean) => void;
 }
 
 const EMOJI_FONT =
@@ -24,6 +25,7 @@ export class SpellingScene extends Phaser.Scene {
   private readonly onStateChange: () => void;
   private readonly onToggleTeacher?: () => void;
   private readonly isTeacherOpen?: () => boolean;
+  private readonly onMuteChange?: (muted: boolean) => void;
 
   private progressText!: Phaser.GameObjects.Text;
   private muteLabel!: Phaser.GameObjects.Text;
@@ -45,6 +47,7 @@ export class SpellingScene extends Phaser.Scene {
     this.onStateChange = deps.onStateChange;
     this.onToggleTeacher = deps.onToggleTeacher;
     this.isTeacherOpen = deps.isTeacherOpen;
+    this.onMuteChange = deps.onMuteChange;
   }
 
   public create(): void {
@@ -118,7 +121,7 @@ export class SpellingScene extends Phaser.Scene {
       .setInteractive({ useHandCursor: true });
 
     this.muteLabel = this.add
-      .text(810, 34, '🔊', {
+      .text(810, 34, this.sfx.isMuted() ? '🔇' : '🔊', {
         fontFamily: EMOJI_FONT,
         fontSize: '18px',
         padding: { top: 6, bottom: 4, left: 2, right: 2 },
@@ -129,6 +132,7 @@ export class SpellingScene extends Phaser.Scene {
       const muted = this.sfx.toggleMute();
       this.speech.setMuted(muted);
       this.muteLabel.setText(muted ? '🔇' : '🔊');
+      this.onMuteChange?.(muted);
     });
 
     const teacherBg = this.add

@@ -9,6 +9,8 @@ export interface TeacherOverlayOptions {
   speech: SpeechService;
   onWordsUpdated: () => void;
   onEngineMutate: () => void;
+  onSpeechSettingsChange?: () => void;
+  isPersistent?: () => boolean;
 }
 
 type OverlayTab = 'words' | 'debug';
@@ -19,6 +21,7 @@ export class TeacherOverlay {
   private readonly speech: SpeechService;
   private readonly onWordsUpdated: () => void;
   private readonly onEngineMutate: () => void;
+  private readonly onSpeechSettingsChange?: () => void;
 
   private readonly root: HTMLDivElement;
   private readonly wordsTabBtn: HTMLButtonElement;
@@ -58,6 +61,7 @@ export class TeacherOverlay {
     this.speech = options.speech;
     this.onWordsUpdated = options.onWordsUpdated;
     this.onEngineMutate = options.onEngineMutate;
+    this.onSpeechSettingsChange = options.onSpeechSettingsChange;
 
     this.root = document.createElement('div');
     this.root.id = 'teacher-overlay';
@@ -98,10 +102,33 @@ export class TeacherOverlay {
       color: '#38bdf8',
     });
 
+    const headerRight = document.createElement('div');
+    Object.assign(headerRight.style, {
+      display: 'flex',
+      alignItems: 'center',
+      gap: '6px',
+    });
+
+    const storageBadge = document.createElement('span');
+    const persistent = options.isPersistent?.() ?? false;
+    storageBadge.textContent = persistent ? 'IndexedDB' : 'Session Only';
+    storageBadge.title = persistent
+      ? 'Changes are saved automatically to IndexedDB.'
+      : 'Browser storage is restricted; changes apply to this session only.';
+    Object.assign(storageBadge.style, {
+      fontSize: '10px',
+      padding: '2px 6px',
+      borderRadius: '999px',
+      background: persistent ? 'rgba(16, 185, 129, 0.18)' : 'rgba(245, 158, 11, 0.18)',
+      color: persistent ? '#34d399' : '#fbbf24',
+      border: `1px solid ${persistent ? '#059669' : '#d97706'}`,
+    });
+
     const closeBtn = this.makeButton('×', () => this.setVisible(false));
     closeBtn.style.padding = '2px 9px';
     closeBtn.style.fontSize = '15px';
-    header.append(title, closeBtn);
+    headerRight.append(storageBadge, closeBtn);
+    header.append(title, headerRight);
     this.root.appendChild(header);
 
     // Tabs
@@ -355,6 +382,7 @@ export class TeacherOverlay {
     this.voiceSelect.addEventListener('change', () => {
       const val = this.voiceSelect.value;
       this.speech.updateSettings({ voiceURI: val === '' ? null : val });
+      this.onSpeechSettingsChange?.();
       this.voiceSelect.blur();
     });
     voiceRow.append(voiceLabel, this.voiceSelect);
@@ -364,6 +392,7 @@ export class TeacherOverlay {
     const rateRow = this.makeSliderRow('Rate:', 0.6, 1.2, 0.05, settings.rate, (val) => {
       this.speech.updateSettings({ rate: val });
       this.rateValueEl.textContent = val.toFixed(2);
+      this.onSpeechSettingsChange?.();
     });
     this.rateValueEl = rateRow.valueEl;
     speechSection.appendChild(rateRow.row);
@@ -371,6 +400,7 @@ export class TeacherOverlay {
     const pitchRow = this.makeSliderRow('Pitch:', 0.8, 1.3, 0.05, settings.pitch, (val) => {
       this.speech.updateSettings({ pitch: val });
       this.pitchValueEl.textContent = val.toFixed(2);
+      this.onSpeechSettingsChange?.();
     });
     this.pitchValueEl = pitchRow.valueEl;
     speechSection.appendChild(pitchRow.row);
