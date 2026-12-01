@@ -446,20 +446,24 @@ export class SpellingView {
     }
 
     if (outcome === 'correct-letter') {
-      const step = this.engine.getSnapshot().typedLetters.length - 1;
-      this.sfx.playCorrectLetter(step);
+      const snap = this.engine.getSnapshot();
+      const slotIndex = snap.typedLetters.length - 1;
+      this.sfx.playCorrectLetter(slotIndex);
       this.feedbackMessage = '';
       this.feedbackKind = '';
       this.renderState(true);
+      this.spawnCelebrationBurstAtSlot(slotIndex, 7);
       return;
     }
 
     if (outcome === 'word-complete') {
+      const snap = this.engine.getSnapshot();
+      const slotIndex = snap.typedLetters.length - 1;
       this.sfx.playWordComplete();
       this.feedbackMessage = 'Great job! ✨';
       this.feedbackKind = 'success';
       this.renderState(true);
-      this.spawnCelebrationBurst(10);
+      this.spawnCelebrationBurstAtSlot(slotIndex, 8);
       this.cancelAutoAdvance();
       this.autoAdvanceTimer = window.setTimeout(() => {
         this.advanceFromCompletedWord();
@@ -467,26 +471,48 @@ export class SpellingView {
     }
   }
 
-  private spawnCelebrationBurst(count: number): void {
-    this.celebrationLayer.replaceChildren();
-    const originX = 20 + Math.random() * 60;
-    const originY = 22 + Math.random() * 52;
+  private spawnCelebrationBurstAtSlot(slotIndex: number, count: number): void {
+    const slotEl = this.cardEl.querySelectorAll('.sq-slot')[slotIndex];
+    const cardRect = this.cardEl.getBoundingClientRect();
+    if (slotEl && cardRect.width > 0 && cardRect.height > 0) {
+      const slotRect = slotEl.getBoundingClientRect();
+      const ox =
+        ((slotRect.left + slotRect.width / 2 - cardRect.left) / cardRect.width) *
+        100;
+      const oy =
+        ((slotRect.top + slotRect.height / 2 - cardRect.top) / cardRect.height) *
+        100;
+      this.spawnCelebrationBurst(count, ox, oy, false);
+      return;
+    }
+    this.spawnCelebrationBurst(count);
+  }
+
+  private spawnCelebrationBurst(
+    count: number,
+    originX = 20 + Math.random() * 60,
+    originY = 22 + Math.random() * 52,
+    clearExisting = true,
+  ): void {
+    if (clearExisting) {
+      this.celebrationLayer.replaceChildren();
+    }
 
     for (let i = 0; i < count; i += 1) {
       const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.3;
-      const dist = 65 + Math.random() * 75;
+      const dist = 48 + Math.random() * 52;
       const tx = Math.round(Math.cos(angle) * dist);
-      const ty = Math.round(Math.sin(angle) * dist - 18);
+      const ty = Math.round(Math.sin(angle) * dist - 14);
       const star = createSvgStar(
         STAR_COLORS[i % STAR_COLORS.length],
-        16 + (i % 3) * 5,
+        13 + (i % 3) * 4,
       );
       star.setAttribute('class', 'sq-confetti-star');
       star.style.setProperty('--ox', `${originX.toFixed(1)}%`);
       star.style.setProperty('--oy', `${originY.toFixed(1)}%`);
       star.style.setProperty('--tx', `${tx}px`);
       star.style.setProperty('--ty', `${ty}px`);
-      star.style.animationDelay = `${(i % 4) * 35}ms`;
+      star.style.animationDelay = `${(i % 3) * 25}ms`;
       star.addEventListener('animationend', () => {
         star.remove();
       });
