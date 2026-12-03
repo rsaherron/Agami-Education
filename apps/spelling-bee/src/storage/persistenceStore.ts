@@ -2,7 +2,7 @@ import type { SpeechSettings } from '../audio/speechService';
 import type { WordEntry } from '../curriculum/wordList';
 import type { DifficultyFilter } from '../curriculum/wordManager';
 
-export const DB_NAME = 'spelling-hello-world-db';
+export const DB_NAME = 'agami-spelling-bee-db';
 export const DB_VERSION = 1;
 export const WORD_LISTS_STORE = 'wordLists';
 export const SETTINGS_STORE = 'settings';

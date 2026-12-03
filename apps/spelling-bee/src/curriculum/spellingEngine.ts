@@ -12,6 +12,12 @@ export type InputOutcome =
   | 'word-complete'
   | 'ignored';
 
+export interface WordResult {
+  entry: WordEntry;
+  mistakes: number;
+  skipped: boolean;
+}
+
 export interface EngineSnapshot {
   wordIndex: number;
   totalWords: number;
@@ -23,6 +29,7 @@ export interface EngineSnapshot {
   score: number;
   isWordComplete: boolean;
   isRoundComplete: boolean;
+  roundResults: WordResult[];
 }
 
 const DECOY_POOL = 'abcdefghiklmnoprstuw';
@@ -41,6 +48,7 @@ export class SpellingEngine {
   private score = 0;
   private isWordComplete = false;
   private isRoundComplete = false;
+  private wordResults: WordResult[] = [];
 
   constructor(
     words: readonly WordEntry[],
@@ -79,6 +87,7 @@ export class SpellingEngine {
       score: this.score,
       isWordComplete: this.isWordComplete,
       isRoundComplete: this.isRoundComplete,
+      roundResults: this.wordResults.map((r) => ({ ...r })),
     };
   }
 
@@ -172,6 +181,13 @@ export class SpellingEngine {
     if (this.isRoundComplete) {
       return;
     }
+    if (!this.isWordComplete) {
+      this.recordWordResult(
+        this.words[this.wordIndex],
+        this.mistakesOnWord,
+        true,
+      );
+    }
     this.advanceToNextWord();
   }
 
@@ -196,6 +212,7 @@ export class SpellingEngine {
     this.score = 0;
     this.totalMistakes = 0;
     this.isRoundComplete = false;
+    this.wordResults = [];
     if (this.shuffle) {
       this.shuffleWords();
     }
@@ -215,10 +232,29 @@ export class SpellingEngine {
     if (this.typedLetters.length === target.length) {
       this.isWordComplete = true;
       this.score += this.mistakesOnWord === 0 ? 10 : 5;
+      this.recordWordResult(
+        this.words[this.wordIndex],
+        this.mistakesOnWord,
+        false,
+      );
       return 'word-complete';
     }
 
     return 'correct-letter';
+  }
+
+  private recordWordResult(
+    entry: WordEntry,
+    mistakes: number,
+    skipped: boolean,
+  ): void {
+    const existingIdx = this.wordResults.findIndex((r) => r.entry.id === entry.id);
+    const record: WordResult = { entry, mistakes, skipped };
+    if (existingIdx >= 0) {
+      this.wordResults[existingIdx] = record;
+    } else {
+      this.wordResults.push(record);
+    }
   }
 
   private loadWord(index: number): void {

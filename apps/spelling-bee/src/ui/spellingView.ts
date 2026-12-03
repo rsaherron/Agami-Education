@@ -1,6 +1,10 @@
 import type { SoundEffects } from '../audio/soundEffects';
 import type { SpeechService } from '../audio/speechService';
-import type { InputOutcome, SpellingEngine } from '../curriculum/spellingEngine';
+import type {
+  InputOutcome,
+  SpellingEngine,
+  WordResult,
+} from '../curriculum/spellingEngine';
 
 export interface SpellingViewDeps {
   root: HTMLElement;
@@ -161,9 +165,15 @@ export class SpellingView {
 
     this.tileButtons.clear();
     this.cardEl.classList.toggle('is-word-complete', snap.isWordComplete && !snap.isRoundComplete);
+    this.cardEl.classList.toggle('is-round-complete', snap.isRoundComplete);
 
     if (snap.isRoundComplete) {
-      this.renderVictoryScreen(snap.score, snap.totalMistakes, snap.totalWords);
+      this.renderVictoryScreen(
+        snap.score,
+        snap.totalMistakes,
+        snap.totalWords,
+        snap.roundResults,
+      );
       this.onStateChange();
       return;
     }
@@ -290,18 +300,179 @@ export class SpellingView {
     score: number,
     mistakes: number,
     totalWords: number,
+    roundResults: readonly WordResult[],
   ): void {
+    const perfectWords = roundResults.filter((r) => !r.skipped && r.mistakes === 0);
+    const missedWords = roundResults
+      .filter((r) => !r.skipped && r.mistakes > 0)
+      .sort((a, b) => b.mistakes - a.mistakes);
+    const skippedWords = roundResults.filter((r) => r.skipped);
+
+    const completedCount = perfectWords.length + missedWords.length;
+    const accuracyPct =
+      completedCount > 0
+        ? Math.round((perfectWords.length / completedCount) * 100)
+        : 0;
+
     const victory = document.createElement('div');
     victory.className = 'sq-victory';
+
+    // 1. Compact hero header
+    const hero = document.createElement('div');
+    hero.className = 'sq-victory-header';
+
+    const titleWrap = document.createElement('div');
+    titleWrap.className = 'sq-victory-title-wrap';
 
     const title = document.createElement('h2');
     title.className = 'sq-victory-title';
     title.textContent = 'Round Complete!';
 
-    const stats = document.createElement('p');
-    stats.className = 'sq-victory-stats';
-    stats.textContent = `Words: ${totalWords}  •  Score: ${score}  •  Mistakes: ${mistakes}`;
+    const subtitle = document.createElement('p');
+    subtitle.className = 'sq-victory-subtitle';
+    subtitle.textContent =
+      accuracyPct === 100 && completedCount > 0
+        ? 'Flawless Spelling Star! 🌟'
+        : accuracyPct >= 80
+          ? 'Awesome Work! ⭐'
+          : 'Great Practice! 💪';
 
+    titleWrap.append(title, subtitle);
+    hero.append(createTrophySvg(), titleWrap);
+    victory.appendChild(hero);
+
+    // 2. KPI summary grid
+    const kpis = document.createElement('div');
+    kpis.className = 'sq-report-kpis';
+    kpis.append(
+      this.makeKpiCard('Accuracy', `${accuracyPct}%`, 'is-sky'),
+      this.makeKpiCard(
+        'Perfect',
+        `${perfectWords.length} / ${completedCount || totalWords}`,
+        'is-mint',
+      ),
+      this.makeKpiCard('Errors', String(mistakes), mistakes > 0 ? 'is-coral' : 'is-mint'),
+      this.makeKpiCard('Score', String(score), 'is-gold'),
+    );
+    victory.appendChild(kpis);
+
+    // 3. Visual accuracy bar
+    const barWrap = document.createElement('div');
+    barWrap.className = 'sq-report-bar-wrap';
+
+    const barTrack = document.createElement('div');
+    barTrack.className = 'sq-report-bar';
+    const barFill = document.createElement('div');
+    barFill.className = 'sq-report-bar-fill';
+    barFill.style.width = `${accuracyPct}%`;
+    barTrack.appendChild(barFill);
+
+    const barCaption = document.createElement('div');
+    barCaption.className = 'sq-report-bar-caption';
+    barCaption.textContent =
+      completedCount > 0
+        ? `${perfectWords.length} perfect first-try • ${missedWords.length} needed practice`
+        : `${totalWords} words in round`;
+
+    barWrap.append(barTrack, barCaption);
+    victory.appendChild(barWrap);
+
+    // 4. Scrollable word-by-word breakdown
+    const sections = document.createElement('div');
+    sections.className = 'sq-report-sections';
+
+    if (missedWords.length > 0) {
+      const sectionTitle = document.createElement('h3');
+      sectionTitle.className = 'sq-report-section-title is-missed';
+      sectionTitle.textContent = `Needs Practice (${missedWords.length})`;
+
+      const missedList = document.createElement('div');
+      missedList.className = 'sq-report-missed-list';
+
+      for (const item of missedWords) {
+        const row = document.createElement('div');
+        row.className = 'sq-report-missed-item';
+
+        const wordInfo = document.createElement('div');
+        wordInfo.className = 'sq-report-word-info';
+        const emojiEl = document.createElement('span');
+        emojiEl.className = 'sq-report-word-emoji';
+        emojiEl.textContent = item.entry.emoji;
+        const wordEl = document.createElement('strong');
+        wordEl.className = 'sq-report-word-text';
+        wordEl.textContent = item.entry.word;
+        wordInfo.append(emojiEl, wordEl);
+
+        const errMeta = document.createElement('div');
+        errMeta.className = 'sq-report-err-meta';
+
+        const dots = document.createElement('span');
+        dots.className = 'sq-error-dots';
+        dots.setAttribute('aria-hidden', 'true');
+        const visibleDots = Math.min(item.mistakes, 5);
+        for (let i = 0; i < visibleDots; i += 1) {
+          const dot = document.createElement('span');
+          dot.className = 'sq-error-dot';
+          dots.appendChild(dot);
+        }
+        if (item.mistakes > 5) {
+          const overflow = document.createElement('span');
+          overflow.className = 'sq-error-overflow';
+          overflow.textContent = `+${item.mistakes - 5}`;
+          dots.appendChild(overflow);
+        }
+
+        const pill = document.createElement('span');
+        pill.className = 'sq-error-pill';
+        pill.textContent = `${item.mistakes} ${item.mistakes === 1 ? 'error' : 'errors'}`;
+
+        errMeta.append(dots, pill);
+        row.append(wordInfo, errMeta);
+        missedList.appendChild(row);
+      }
+
+      sections.append(sectionTitle, missedList);
+    }
+
+    if (perfectWords.length > 0) {
+      const sectionTitle = document.createElement('h3');
+      sectionTitle.className = 'sq-report-section-title is-perfect';
+      sectionTitle.textContent = `Spelled Perfectly ✨ (${perfectWords.length})`;
+
+      const grid = document.createElement('div');
+      grid.className = 'sq-report-perfect-grid';
+      for (const item of perfectWords) {
+        const pill = document.createElement('span');
+        pill.className = 'sq-perfect-pill';
+        pill.textContent = `${item.entry.emoji} ${item.entry.word} ✓`;
+        grid.appendChild(pill);
+      }
+
+      sections.append(sectionTitle, grid);
+    }
+
+    if (skippedWords.length > 0) {
+      const sectionTitle = document.createElement('h3');
+      sectionTitle.className = 'sq-report-section-title is-skipped';
+      sectionTitle.textContent = `Skipped (${skippedWords.length})`;
+
+      const grid = document.createElement('div');
+      grid.className = 'sq-report-perfect-grid';
+      for (const item of skippedWords) {
+        const pill = document.createElement('span');
+        pill.className = 'sq-skipped-pill';
+        pill.textContent = `${item.entry.emoji} ${item.entry.word}`;
+        grid.appendChild(pill);
+      }
+
+      sections.append(sectionTitle, grid);
+    }
+
+    if (sections.childElementCount > 0) {
+      victory.appendChild(sections);
+    }
+
+    // 5. Play Again button
     const playBtn = document.createElement('button');
     playBtn.type = 'button';
     playBtn.className = 'sq-play-again-btn';
@@ -315,9 +486,29 @@ export class SpellingView {
       this.renderState();
     });
 
-    victory.append(createTrophySvg(), title, stats, playBtn);
+    victory.appendChild(playBtn);
     this.cardEl.replaceChildren(victory, this.celebrationLayer);
     this.spawnCelebrationBurst(14);
+  }
+
+  private makeKpiCard(
+    label: string,
+    value: string,
+    accentClass: 'is-sky' | 'is-mint' | 'is-coral' | 'is-gold',
+  ): HTMLDivElement {
+    const card = document.createElement('div');
+    card.className = `sq-kpi-card ${accentClass}`;
+
+    const valEl = document.createElement('div');
+    valEl.className = 'sq-kpi-value';
+    valEl.textContent = value;
+
+    const lblEl = document.createElement('div');
+    lblEl.className = 'sq-kpi-label';
+    lblEl.textContent = label;
+
+    card.append(valEl, lblEl);
+    return card;
   }
 
   private makePillButton(

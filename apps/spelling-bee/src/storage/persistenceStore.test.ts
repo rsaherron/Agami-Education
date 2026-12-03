@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_SPEECH_SETTINGS } from '../audio/speechService';
 import { STARTER_WORDS } from '../curriculum/wordList';
 import {
+  DB_NAME,
   PersistenceStore,
   SETTINGS_STORE,
   WORD_LISTS_STORE,
@@ -16,8 +17,9 @@ interface FakeRequest<T = unknown> {
   onblocked?: ((ev: Event) => void) | null;
 }
 
-function createFakeIndexedDB(): IDBFactory {
+function createFakeIndexedDB(): { factory: IDBFactory; openedNames: string[] } {
   const stores = new Map<string, Map<string, unknown>>();
+  const openedNames: string[] = [];
 
   const db = {
     objectStoreNames: {
@@ -91,8 +93,9 @@ function createFakeIndexedDB(): IDBFactory {
     },
   };
 
-  return {
-    open() {
+  const factory = {
+    open(name: string) {
+      openedNames.push(name);
       const req: FakeRequest<typeof db> = {
         result: db,
         error: null,
@@ -110,6 +113,8 @@ function createFakeIndexedDB(): IDBFactory {
       return req as unknown as IDBOpenDBRequest;
     },
   } as unknown as IDBFactory;
+
+  return { factory, openedNames };
 }
 
 describe('PersistenceStore', () => {
@@ -135,10 +140,12 @@ describe('PersistenceStore', () => {
   });
 
   it('creates object stores and persists word lists and app settings to IndexedDB', async () => {
-    const fakeIdb = createFakeIndexedDB();
+    const { factory: fakeIdb, openedNames } = createFakeIndexedDB();
     const store = new PersistenceStore({ indexedDB: fakeIdb });
 
+    expect(DB_NAME).toBe('agami-spelling-bee-db');
     expect(await store.init()).toBe('indexeddb');
+    expect(openedNames).toEqual(['agami-spelling-bee-db']);
     expect(store.isPersistent()).toBe(true);
 
     const sampleWords = STARTER_WORDS.slice(0, 3).map((w, idx) => ({

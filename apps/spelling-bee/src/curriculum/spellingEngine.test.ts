@@ -181,4 +181,56 @@ describe('SpellingEngine', () => {
     expect([...secondOrder].sort()).toEqual(['five', 'four', 'one', 'three', 'two']);
     expect(secondOrder).not.toEqual(firstOrder);
   });
+
+  it('records per-word round results (perfect, missed with error counts, and skipped) and resets cleanly', () => {
+    const threeWords: WordEntry[] = [
+      ...TEST_WORDS,
+      {
+        id: 'test-hat',
+        word: 'hat',
+        hint: 'Wear on head',
+        sentence: 'Put on your hat.',
+        difficulty: 'easy',
+        emoji: '🎩',
+      },
+    ];
+    const engine = new SpellingEngine(threeWords, createFixedRng());
+
+    // Word 1: 'cat' spelled perfectly
+    engine.submitLetter('c');
+    engine.submitLetter('a');
+    engine.submitLetter('t');
+    engine.advanceToNextWord();
+
+    // Word 2: 'sun' spelled with 2 mistakes
+    engine.submitLetter('z');
+    engine.submitLetter('q');
+    engine.submitLetter('s');
+    engine.submitLetter('u');
+    engine.submitLetter('n');
+    engine.advanceToNextWord();
+
+    // Word 3: 'hat' skipped after 1 mistake
+    engine.submitLetter('x');
+    engine.skipWord();
+
+    const snap = engine.getSnapshot();
+    expect(snap.isRoundComplete).toBe(true);
+    expect(snap.roundResults).toEqual([
+      { entry: threeWords[0], mistakes: 0, skipped: false },
+      { entry: threeWords[1], mistakes: 2, skipped: false },
+      { entry: threeWords[2], mistakes: 1, skipped: true },
+    ]);
+
+    engine.reset();
+    expect(engine.getSnapshot().roundResults).toEqual([]);
+
+    engine.submitLetter('c');
+    engine.submitLetter('a');
+    engine.submitLetter('t');
+    expect(engine.getSnapshot().roundResults).toHaveLength(1);
+
+    engine.setWords(TEST_WORDS);
+    expect(engine.getSnapshot().roundResults).toEqual([]);
+  });
 });

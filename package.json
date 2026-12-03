@@ -1,14 +1,20 @@
 {
-  "name": "spelling-hello-world",
-  "version": "0.1.0",
+  "name": "agami-education",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
+  "workspaces": [
+    "apps/*"
+  ],
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
+    "dev": "npm --workspace=@agami/spelling-bee run dev",
+    "dev:spelling-bee": "npm --workspace=@agami/spelling-bee run dev",
+    "build": "npm run build --workspaces",
+    "build:spelling-bee": "npm --workspace=@agami/spelling-bee run build",
+    "preview": "npm --workspace=@agami/spelling-bee run preview",
     "test": "vitest run",
-    "pack:itch": "npm run build && node scripts/package-itch.mjs"
+    "pack:itch": "npm run build:spelling-bee && node scripts/package-itch.mjs spelling-bee",
+    "pack:itch:all": "npm run build && node scripts/package-itch.mjs --all"
   },
   "devDependencies": {
     "typescript": "^5.7.2",
