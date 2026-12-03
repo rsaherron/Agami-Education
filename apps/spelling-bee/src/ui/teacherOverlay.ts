@@ -367,15 +367,25 @@ export class TeacherOverlay {
       opt.textContent = `${idx + 1}. ${entry.word}`;
       this.wordSelect.appendChild(opt);
     });
-    this.wordSelect.value = String(snap.wordIndex);
+    const matchedIdx = words.findIndex((w) => w.id === snap.currentEntry.id);
+    this.wordSelect.value = String(matchedIdx >= 0 ? matchedIdx : 0);
+
+    const status = snap.isRoundComplete
+      ? 'round-complete'
+      : snap.isWordFailed
+        ? 'word-failed'
+        : snap.isWordComplete
+          ? 'word-complete'
+          : 'active';
 
     this.stateEl.textContent = [
-      `word:     ${snap.currentEntry.word} (${snap.wordIndex + 1}/${snap.totalWords})`,
+      `word:     ${snap.currentEntry.word} (${Math.min(snap.completedWords + 1, snap.totalWords)}/${snap.totalWords}, queue ${snap.wordIndex + 1}/${snap.queueLength})`,
       `tier:     ${snap.currentEntry.difficulty}`,
       `typed:    "${snap.typedLetters.join('')}"`,
       `score:    ${snap.score}`,
       `mistakes: ${snap.mistakesOnWord} (total ${snap.totalMistakes})`,
-      `status:   ${snap.isRoundComplete ? 'round-complete' : snap.isWordComplete ? 'word-complete' : 'active'}`,
+      `strikes:  ${snap.consecutiveMistakes}/${snap.maxStrikes}`,
+      `status:   ${status}`,
       `sentence: ${snap.currentEntry.sentence || '(none)'}`,
     ].join('\n');
   }

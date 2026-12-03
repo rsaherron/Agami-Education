@@ -1,0 +1,216 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <radialGradient id="bg-grad" cx="50%" cy="44%" r="62%">
+      <stop offset="0%" stop-color="#233a75"/>
+      <stop offset="65%" stop-color="#172448"/>
+      <stop offset="100%" stop-color="#101830"/>
+    </radialGradient>
+    <radialGradient id="glow-halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffd166" stop-opacity="0.22"/>
+      <stop offset="60%" stop-color="#38bdf8" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#131c36" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="body-grad" x1="30%" y1="10%" x2="75%" y2="95%">
+      <stop offset="0%" stop-color="#ffe799"/>
+      <stop offset="48%" stop-color="#ffd166"/>
+      <stop offset="100%" stop-color="#f2a922"/>
+    </linearGradient>
+    <linearGradient id="head-grad" x1="25%" y1="10%" x2="75%" y2="90%">
+      <stop offset="0%" stop-color="#ffecad"/>
+      <stop offset="55%" stop-color="#ffd166"/>
+      <stop offset="100%" stop-color="#f4b232"/>
+    </linearGradient>
+    <linearGradient id="wing-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.92"/>
+      <stop offset="55%" stop-color="#7dd3fc" stop-opacity="0.62"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="cap-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#29427d"/>
+      <stop offset="100%" stop-color="#131c36"/>
+    </linearGradient>
+    <linearGradient id="pencil-body" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffe082"/>
+      <stop offset="50%" stop-color="#ffd166"/>
+      <stop offset="100%" stop-color="#e59a16"/>
+    </linearGradient>
+    <clipPath id="body-clip">
+      <ellipse cx="496" cy="596" rx="188" ry="178"/>
+    </clipPath>
+    <filter id="soft-shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#070c1a" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <!-- Deep navy studio background -->
+  <rect width="1024" height="1024" fill="url(#bg-grad)"/>
+  <circle cx="512" cy="500" r="410" fill="url(#glow-halo)"/>
+
+  <!-- Subtle honeycomb background pattern -->
+  <g fill="none" stroke="#ffd166" stroke-width="3.5" stroke-opacity="0.13" stroke-linejoin="round">
+    <polygon points="210,160 272,196 272,268 210,304 148,268 148,196"/>
+    <polygon points="334,160 396,196 396,268 334,304 272,268 272,196"/>
+    <polygon points="148,268 210,304 210,376 148,412 86,376 86,304"/>
+    <polygon points="814,650 876,686 876,758 814,794 752,758 752,686"/>
+    <polygon points="690,722 752,758 752,830 690,866 628,830 628,758"/>
+    <polygon points="814,794 876,830 876,902 814,938 752,902 752,830"/>
+  </g>
+  <!-- Decorative subtle outer medallion ring -->
+  <circle cx="512" cy="512" r="438" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-opacity="0.16" stroke-dasharray="14 14"/>
+
+  <!-- Floating celebration sparkles -->
+  <g>
+    <path d="M190 540 L200 564 L224 574 L200 584 L190 608 L180 584 L156 574 L180 564 Z" fill="#ffd166"/>
+    <path d="M846 250 L855 271 L876 280 L855 289 L846 310 L837 289 L816 280 L837 271 Z" fill="#06d6a0"/>
+    <path d="M830 565 L837 581 L853 588 L837 595 L830 611 L823 595 L807 588 L823 581 Z" fill="#38bdf8"/>
+    <circle cx="255" cy="770" r="10" fill="#ff758f" fill-opacity="0.85"/>
+    <circle cx="775" cy="195" r="8" fill="#ffd166" fill-opacity="0.8"/>
+    <circle cx="165" cy="445" r="7" fill="#38bdf8" fill-opacity="0.75"/>
+    <circle cx="885" cy="465" r="9" fill="#ff758f" fill-opacity="0.7"/>
+  </g>
+
+  <!-- Ground shadow under hovering bee -->
+  <ellipse cx="512" cy="842" rx="195" ry="30" fill="#080e1f" fill-opacity="0.52"/>
+
+  <!-- Main Mascot Group -->
+  <g filter="url(#soft-shadow)">
+    <!-- Back translucent wings -->
+    <g>
+      <!-- Left upper wing -->
+      <path d="M372 478 C242 356, 134 390, 154 494 C170 578, 286 584, 378 534 Z"
+            fill="url(#wing-grad)" stroke="#bae6fd" stroke-width="8" stroke-linejoin="round"/>
+      <path d="M352 496 C272 454, 214 452, 186 476" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-opacity="0.55"/>
+      <path d="M348 518 C286 510, 240 516, 212 532" fill="none" stroke="#e0f2fe" stroke-width="4" stroke-linecap="round" stroke-opacity="0.45"/>
+      <!-- Left lower mini wing -->
+      <path d="M376 544 C274 548, 224 612, 264 654 C298 690, 366 648, 392 588 Z"
+            fill="url(#wing-grad)" stroke="#bae6fd" stroke-width="7" stroke-linejoin="round"/>
+
+      <!-- Right upper wing -->
+      <path d="M624 478 C754 356, 862 390, 842 494 C826 578, 710 584, 618 534 Z"
+            fill="url(#wing-grad)" stroke="#bae6fd" stroke-width="8" stroke-linejoin="round"/>
+      <path d="M644 496 C724 454, 782 452, 810 476" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-opacity="0.55"/>
+      <path d="M648 518 C710 510, 756 516, 784 532" fill="none" stroke="#e0f2fe" stroke-width="4" stroke-linecap="round" stroke-opacity="0.45"/>
+      <!-- Right lower mini wing -->
+      <path d="M620 544 C722 548, 772 612, 732 654 C698 690, 630 648, 604 588 Z"
+            fill="url(#wing-grad)" stroke="#bae6fd" stroke-width="7" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Cute little stinger at bottom -->
+    <path d="M480 756 L498 806 L518 756 Z" fill="#131c36" stroke="#131c36" stroke-width="10" stroke-linejoin="round"/>
+
+    <!-- Plump golden bee body -->
+    <ellipse cx="496" cy="596" rx="188" ry="178" fill="url(#body-grad)"/>
+
+    <!-- Clipped curved navy stripes + warm belly highlight -->
+    <g clip-path="url(#body-clip)">
+      <ellipse cx="456" cy="528" rx="115" ry="86" fill="#fff3c4" fill-opacity="0.38"/>
+      <path d="M292 558 Q496 614 700 558 L700 618 Q496 674 292 618 Z" fill="#162140"/>
+      <path d="M300 658 Q496 710 692 658 L692 714 Q496 766 300 714 Z" fill="#162140"/>
+      <path d="M350 744 Q496 782 642 744 L642 790 L350 790 Z" fill="#101830"/>
+      <!-- Soft inner rim light -->
+      <ellipse cx="496" cy="596" rx="182" ry="172" fill="none" stroke="#ffe799" stroke-width="8" stroke-opacity="0.28"/>
+    </g>
+    <!-- Crisp body outline -->
+    <ellipse cx="496" cy="596" rx="188" ry="178" fill="none" stroke="#131c36" stroke-width="12"/>
+
+    <!-- Little cozy feet -->
+    <ellipse cx="428" cy="764" rx="34" ry="20" transform="rotate(-10 428 764)" fill="#162140" stroke="#131c36" stroke-width="8"/>
+    <ellipse cx="564" cy="764" rx="34" ry="20" transform="rotate(10 564 764)" fill="#162140" stroke="#131c36" stroke-width="8"/>
+
+    <!-- Fluffy cream collar / neck ruff -->
+    <path d="M382 474 C408 518, 464 526, 496 510 C528 526, 584 518, 610 474 C570 492, 422 492, 382 474 Z"
+          fill="#fff3c4" stroke="#131c36" stroke-width="9" stroke-linejoin="round"/>
+
+    <!-- Cute head -->
+    <ellipse cx="498" cy="392" rx="158" ry="142" fill="url(#head-grad)" stroke="#131c36" stroke-width="12"/>
+    <!-- Subtle head highlight -->
+    <ellipse cx="445" cy="316" rx="70" ry="34" transform="rotate(-14 445 316)" fill="#fff8dc" fill-opacity="0.5"/>
+
+    <!-- Cute curly antennae peeking from sides of mortarboard -->
+    <path d="M402 282 C372 224, 336 196, 304 208" fill="none" stroke="#131c36" stroke-width="11" stroke-linecap="round"/>
+    <circle cx="298" cy="212" r="18" fill="#ffd166" stroke="#131c36" stroke-width="9"/>
+    <path d="M594 282 C626 226, 666 202, 694 214" fill="none" stroke="#131c36" stroke-width="11" stroke-linecap="round"/>
+    <circle cx="700" cy="218" r="18" fill="#ffd166" stroke="#131c36" stroke-width="9"/>
+
+    <!-- Rosy coral cheeks -->
+    <ellipse cx="384" cy="434" rx="28" ry="16" fill="#ff758f" fill-opacity="0.72"/>
+    <ellipse cx="612" cy="434" rx="28" ry="16" fill="#ff758f" fill-opacity="0.72"/>
+
+    <!-- Big expressive eyes -->
+    <g>
+      <!-- Left eye -->
+      <ellipse cx="436" cy="392" rx="25" ry="28" fill="#131c36"/>
+      <circle cx="445" cy="382" r="9.5" fill="#ffffff"/>
+      <circle cx="427" cy="404" r="4.5" fill="#ffffff" fill-opacity="0.85"/>
+      <!-- Right eye -->
+      <ellipse cx="560" cy="392" rx="25" ry="28" fill="#131c36"/>
+      <circle cx="569" cy="382" r="9.5" fill="#ffffff"/>
+      <circle cx="551" cy="404" r="4.5" fill="#ffffff" fill-opacity="0.85"/>
+    </g>
+
+    <!-- Scholarly oversized round glasses -->
+    <g>
+      <!-- Left lens -->
+      <circle cx="436" cy="392" r="54" fill="#e0f2fe" fill-opacity="0.22" stroke="#131c36" stroke-width="13"/>
+      <path d="M402 368 Q418 350 442 352" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-opacity="0.7"/>
+      <!-- Right lens -->
+      <circle cx="560" cy="392" r="54" fill="#e0f2fe" fill-opacity="0.22" stroke="#131c36" stroke-width="13"/>
+      <path d="M526 368 Q542 350 566 352" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-opacity="0.7"/>
+      <!-- Gold-accented bridge -->
+      <path d="M490 390 Q498 380 506 390" fill="none" stroke="#131c36" stroke-width="13" stroke-linecap="round"/>
+      <!-- Side temple arms -->
+      <path d="M382 384 L344 374" stroke="#131c36" stroke-width="11" stroke-linecap="round"/>
+      <path d="M614 384 L652 374" stroke="#131c36" stroke-width="11" stroke-linecap="round"/>
+    </g>
+
+    <!-- Cheerful warm smile -->
+    <path d="M466 444 Q498 480 530 444" fill="none" stroke="#131c36" stroke-width="11" stroke-linecap="round"/>
+    <path d="M476 452 Q498 486 520 452 Q498 462 476 452 Z" fill="#ff758f"/>
+
+    <!-- Academic Mortarboard Graduation Cap (slight jaunty tilt) -->
+    <g transform="rotate(-7 498 258)">
+      <!-- Cap skull base -->
+      <path d="M396 286 L408 228 L588 228 L600 286 Q498 318 396 286 Z"
+            fill="#1e3163" stroke="#131c36" stroke-width="11" stroke-linejoin="round"/>
+      <!-- Cap gold band accent -->
+      <path d="M401 272 Q498 300 595 272" fill="none" stroke="#ffd166" stroke-width="7" stroke-linecap="round"/>
+      <!-- Diamond mortarboard top -->
+      <polygon points="498,136 692,208 498,266 304,208"
+               fill="url(#cap-top)" stroke="#131c36" stroke-width="11" stroke-linejoin="round"/>
+      <polygon points="498,148 670,208 498,254 326,208"
+               fill="none" stroke="#38bdf8" stroke-width="3.5" stroke-opacity="0.5"/>
+      <!-- Gold tassel cord & button -->
+      <path d="M498 200 L642 224 L654 316" fill="none" stroke="#ffd166" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="498" cy="200" r="14" fill="#ffd166" stroke="#131c36" stroke-width="7"/>
+      <!-- Tassel bell & fringe -->
+      <path d="M642 310 L666 310 L678 358 Q654 368 630 358 Z"
+            fill="#ffd166" stroke="#131c36" stroke-width="8" stroke-linejoin="round"/>
+      <line x1="646" y1="332" x2="644" y2="356" stroke="#f59e0b" stroke-width="4" stroke-linecap="round"/>
+      <line x1="662" y1="332" x2="664" y2="356" stroke="#f59e0b" stroke-width="4" stroke-linecap="round"/>
+    </g>
+
+    <!-- Chunky Wooden #2 Pencil held diagonally in front -->
+    <g transform="translate(556 622) rotate(-28)">
+      <!-- Eraser (coral) -->
+      <rect x="-210" y="-26" width="54" height="52" rx="18" fill="#ff758f" stroke="#131c36" stroke-width="10"/>
+      <!-- Ferrule band (mint) -->
+      <rect x="-164" y="-26" width="38" height="52" fill="#06d6a0" stroke="#131c36" stroke-width="10"/>
+      <line x1="-145" y1="-24" x2="-145" y2="24" stroke="#131c36" stroke-width="5"/>
+      <!-- Wooden shaft (gold) -->
+      <rect x="-126" y="-26" width="236" height="52" fill="url(#pencil-body)" stroke="#131c36" stroke-width="10"/>
+      <line x1="-122" y1="-8" x2="106" y2="-8" stroke="#fff3c4" stroke-width="5" stroke-opacity="0.7"/>
+      <line x1="-122" y1="10" x2="106" y2="10" stroke="#d97706" stroke-width="5" stroke-opacity="0.45"/>
+      <!-- Sharpened wood cone -->
+      <polygon points="110,-26 184,0 110,26" fill="#fde68a" stroke="#131c36" stroke-width="10" stroke-linejoin="round"/>
+      <!-- Graphite tip -->
+      <polygon points="154,-11 184,0 154,11" fill="#131c36"/>
+    </g>
+
+    <!-- Cute bee mittens gripping the pencil -->
+    <ellipse cx="430" cy="642" rx="34" ry="28" transform="rotate(-18 430 642)" fill="#1e3163" stroke="#131c36" stroke-width="10"/>
+    <ellipse cx="578" cy="604" rx="34" ry="28" transform="rotate(16 578 604)" fill="#1e3163" stroke="#131c36" stroke-width="10"/>
+
+    <!-- Magic pencil-tip sparkle -->
+    <path d="M758 510 L768 532 L790 542 L768 552 L758 574 L748 552 L726 542 L748 532 Z" fill="#ffd166"/>
+  </g>
+</svg>

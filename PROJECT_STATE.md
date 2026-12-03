@@ -1,10 +1,10 @@
 # Project State — Agami Education (itch.io)
 
-Last updated: Transitioned to npm workspaces monorepo (`apps/spelling-bee/`), renamed IndexedDB (`agami-spelling-bee-db`), added end-of-round performance report, and improved mobile Teacher Studio compatibility.
+Last updated: Completed full rebrand to **Agami Spelling Bee** (retired the legacy prototype subtitle), added 3-consecutive-strikes random re-queue with cumulative error/retry reporting, wired lightweight inline SVG bee & honeycomb decorations (`beeDecorations.ts`), and added itch.io `butler` auto-publishing (`scripts/publish-itch.mjs`).
 
 ## 1. Project Overview & Core Constraints
 
-- **Goal:** Build and publish a modular suite of lightweight, child-friendly HTML5 educational applets on itch.io under **Agami Education** (starting with **Agami Spelling Bee / Spelling Quest**).
+- **Goal:** Build and publish a modular suite of lightweight, child-friendly HTML5 educational applets on itch.io under **Agami Education** (starting with **Agami Spelling Bee**).
 - **Architecture:** npm workspaces monorepo (`apps/*`) with zero runtime dependencies. Curriculum logic (`src/curriculum/`), audio/speech services (`src/audio/`), and persistence (`src/storage/`) remain strictly decoupled from rendering/UI (`src/ui/`). Shared `packages/` will be extracted once Applet #2 is started.
 - **Minimal Footprint:** Pure HTML/CSS/SVG UI, inline SVGs, and procedural Web Audio API sound effects instead of heavy frameworks or raster/audio assets (~24 KB zipped per applet).
 - **itch.io Compatibility:** Each applet uses `base: './'` in `vite.config.ts`, and `scripts/package-itch.mjs` verifies zero root-absolute URLs in `apps/<app>/dist/index.html` and bundles `release/<app>-itch.zip`.
@@ -20,10 +20,12 @@ Agami-Education/
 ├── PROJECT_STATE.md                              # Living architecture, schema, and roadmap state
 ├── README.md                                     # Project overview, commands, and deployment guide
 ├── scripts/
-│   └── package-itch.mjs                          # Verifies apps/<app>/dist/ and zips release/<app>-itch.zip
+│   ├── package-itch.mjs                          # Verifies apps/<app>/dist/ and zips release/<app>-itch.zip
+│   └── publish-itch.mjs                          # Automated itch.io butler push script (with --dry-run)
 └── apps/
     └── spelling-bee/
-        ├── index.html                            # Entry HTML shell ("Agami Spelling Bee — Spelling Quest")
+        ├── index.html                            # Entry HTML shell ("Agami Spelling Bee")
+        ├── itch.config.json                      # itch.io publishing target metadata
         ├── package.json                          # @agami/spelling-bee workspace scripts
         ├── tsconfig.json                         # Extends ../../tsconfig.base.json
         ├── vite.config.ts                        # Relative base ('./') for itch.io iframe hosting
@@ -37,13 +39,14 @@ Agami-Education/
             │   ├── wordList.ts                   # WordEntry model, DifficultyTier, STARTER_WORDS (104 words)
             │   ├── wordManager.ts                # Teacher word CRUD, difficulty filter, JSON import/export
             │   ├── wordManager.test.ts           # Unit tests for WordManager
-            │   ├── spellingEngine.ts             # Framework-agnostic spelling state machine + WordResult tracking
-            │   └── spellingEngine.test.ts        # Unit tests for SpellingEngine & round results
+            │   ├── spellingEngine.ts             # Framework-agnostic spelling state machine, 3-strike re-queue & WordResult tracking
+            │   └── spellingEngine.test.ts        # Unit tests for SpellingEngine, 3-strike retries & round results
             ├── storage/
             │   ├── persistenceStore.ts           # IndexedDB save-state manager + iframe-safe memory fallback
             │   └── persistenceStore.test.ts      # Unit tests for PersistenceStore
             └── ui/
-                ├── spellingView.ts               # Pure HTML/CSS/SVG game view + end-of-round performance report
+                ├── beeDecorations.ts             # Lightweight inline SVG bee & honeycomb UI accents
+                ├── spellingView.ts               # Pure HTML/CSS/SVG game view, 3-strike indicator & performance report
                 ├── styles.css                    # Responsive child-friendly theme, animations & Teacher Studio modal styles
                 └── teacherOverlay.ts             # Mobile-friendly Teacher Studio (~ or ⚙️) with backdrop/Esc close
 ```
@@ -71,7 +74,8 @@ export interface WordEntry {
 ```ts
 export interface WordResult {
   entry: WordEntry;
-  mistakes: number;
+  mistakes: number;  // cumulative mistakes across all attempts of this word
+  failures: number;  // number of 3-consecutive-strike re-queues
   skipped: boolean;
 }
 ```
@@ -126,7 +130,9 @@ export interface SpeechSettings {
 - [x] **Improve Mobile Compatibility ([#1](https://github.com/rsaherron/Agami-Education/issues/1)):**
   - Refactored Teacher Studio (`teacherOverlay.ts` / `styles.css`) with larger touch targets, zoom-safe `16px` inputs, and responsive phone layout.
   - Added dimmed backdrop (`#teacher-overlay-backdrop`) supporting tap/click-outside dismissal and `Escape` key close.
-- [x] **End-of-Round Performance Report:** Added per-word `WordResult` tracking in `SpellingEngine` and rendered an accuracy KPI grid, progress bar, per-word error counts for missed words, and a celebratory grid of first-try perfect words in `SpellingView`.
+- [x] **End-of-Round Performance Report:** Added per-word `WordResult` tracking in `SpellingEngine` and rendered an accuracy KPI grid, progress bar, per-word cumulative error & retry counts for missed words, and a celebratory grid of first-try perfect words in `SpellingView`.
+- [x] **3-Consecutive-Strikes Retry Mechanic:** Added `MAX_CONSECUTIVE_STRIKES = 3` in `SpellingEngine` with random re-queue placement (never immediately back-to-back when other words remain), cumulative error/failure tracking conserving `sum(roundResults.mistakes) === totalMistakes`, a kid-friendly 3-strike pip indicator, encouraging failure transition in `SpellingView`, and `strikes`/`word-failed` debug telemetry in `TeacherOverlay`.
+- [x] **Spelling Bee Rebrand & Inline SVG Bee Decorations:** Unified branding to **Agami Spelling Bee** across UI, HTML, and docs (removing all legacy prototype subtitle references); added lightweight inline SVG bee & honeycomb accents (`beeDecorations.ts`: header academic bee, subtle low-opacity card corner honeycombs, and celebratory round-complete bee medallion) while keeping the itch.io zip ultra-light.
 - [x] **Refresh `package-lock.json`:** Regenerated the lockfile (`npm install --package-lock-only --offline`), removing the stale `phaser` entry and registering `@agami/spelling-bee` workspace links.
 
 ### Architecture & Monorepo Transition (`Agami-Education`)
@@ -138,7 +144,7 @@ export interface SpeechSettings {
 
 ### itch.io Publishing, Branding & Hub
 - [ ] **Create a Real itch.io Project Page ([#3](https://github.com/rsaherron/Agami-Education/issues/3)):** *(Human-guided creative & page setup)*
-  - Rename the itch.io project from the prototype title to the production title (e.g., **Agami Spelling Bee** / **Spelling Quest**).
+  - Rename the itch.io project from the prototype title to the production title (e.g., **Agami Spelling Bee**).
   - Create applet-specific branding assets (cover art, banner, icon) extending the existing **Agami Games** brand logo, and capture clean in-app screenshots.
   - Write the storefront description, educational tags, and viewport settings; publish each applet as its own standalone itch.io project for discoverability.
 - [ ] **Set Up itch.io Hub:** Configure the itch.io Creator Profile and an **Agami Education** Collection to serve as the native hub linking all applets (with an optional static `apps/hub/` portal on GitHub Pages or a custom domain later if desired).

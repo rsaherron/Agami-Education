@@ -5,6 +5,11 @@ import type {
   SpellingEngine,
   WordResult,
 } from '../curriculum/spellingEngine';
+import {
+  createHeaderBeeSvg,
+  createHoneycombAccentSvg,
+  createVictoryBeeSvg,
+} from './beeDecorations';
 
 export interface SpellingViewDeps {
   root: HTMLElement;
@@ -64,6 +69,7 @@ export class SpellingView {
   private readonly progressEl: HTMLDivElement;
   private readonly muteBtn: HTMLButtonElement;
   private readonly cardEl: HTMLElement;
+  private readonly honeycombLayer: HTMLDivElement;
   private readonly celebrationLayer: HTMLDivElement;
 
   private tileButtons = new Map<string, HTMLButtonElement>();
@@ -90,7 +96,9 @@ export class SpellingView {
 
     const title = document.createElement('h1');
     title.className = 'sq-title';
-    title.textContent = 'Spelling Quest';
+    const titleText = document.createElement('span');
+    titleText.textContent = 'Spelling Bee';
+    title.append(createHeaderBeeSvg(), titleText);
 
     const headerRight = document.createElement('div');
     headerRight.className = 'sq-header-right';
@@ -128,6 +136,15 @@ export class SpellingView {
     this.cardEl = document.createElement('main');
     this.cardEl.className = 'sq-card';
 
+    this.honeycombLayer = document.createElement('div');
+    this.honeycombLayer.className = 'sq-honeycomb-layer';
+    this.honeycombLayer.setAttribute('aria-hidden', 'true');
+    const topLeftComb = createHoneycombAccentSvg();
+    topLeftComb.classList.add('is-top-left');
+    const bottomRightComb = createHoneycombAccentSvg();
+    bottomRightComb.classList.add('is-bottom-right');
+    this.honeycombLayer.append(topLeftComb, bottomRightComb);
+
     this.celebrationLayer = document.createElement('div');
     this.celebrationLayer.className = 'sq-celebration-layer';
 
@@ -161,10 +178,11 @@ export class SpellingView {
 
   private renderState(animateLastSlot = false): void {
     const snap = this.engine.getSnapshot();
-    this.progressEl.textContent = `Word ${Math.min(snap.wordIndex + 1, snap.totalWords)} / ${snap.totalWords}  •  Score: ${snap.score}`;
+    this.progressEl.textContent = `Word ${Math.min(snap.completedWords + 1, snap.totalWords)} / ${snap.totalWords}  •  Score: ${snap.score}`;
 
     this.tileButtons.clear();
     this.cardEl.classList.toggle('is-word-complete', snap.isWordComplete && !snap.isRoundComplete);
+    this.cardEl.classList.toggle('is-word-failed', snap.isWordFailed && !snap.isRoundComplete);
     this.cardEl.classList.toggle('is-round-complete', snap.isRoundComplete);
 
     if (snap.isRoundComplete) {
@@ -179,6 +197,33 @@ export class SpellingView {
     }
 
     const fragment = document.createDocumentFragment();
+
+    // 3-strike indicator (top-left of card)
+    const strikesEl = document.createElement('div');
+    strikesEl.className = 'sq-strikes';
+    if (snap.isWordFailed) {
+      strikesEl.classList.add('is-failed');
+    }
+    strikesEl.setAttribute(
+      'aria-label',
+      `Strikes: ${snap.consecutiveMistakes} of ${snap.maxStrikes}`,
+    );
+    const strikesLabel = document.createElement('span');
+    strikesLabel.className = 'sq-strikes-label';
+    strikesLabel.textContent = 'Strikes';
+    const strikesDots = document.createElement('span');
+    strikesDots.className = 'sq-strikes-dots';
+    strikesDots.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < snap.maxStrikes; i += 1) {
+      const pip = document.createElement('span');
+      pip.className = 'sq-strike-pip';
+      if (i < snap.consecutiveMistakes) {
+        pip.classList.add('is-active');
+      }
+      strikesDots.appendChild(pip);
+    }
+    strikesEl.append(strikesLabel, strikesDots);
+    fragment.appendChild(strikesEl);
 
     const tierBadge = document.createElement('span');
     tierBadge.className = 'sq-tier-badge';
@@ -217,7 +262,10 @@ export class SpellingView {
       const slot = document.createElement('div');
       slot.className = 'sq-slot';
       const isFilled = i < snap.typedLetters.length;
-      const isCurrent = i === snap.typedLetters.length && !snap.isWordComplete;
+      const isCurrent =
+        i === snap.typedLetters.length &&
+        !snap.isWordComplete &&
+        !snap.isWordFailed;
 
       if (snap.isWordComplete) {
         slot.classList.add('is-complete');
@@ -246,7 +294,7 @@ export class SpellingView {
     backspaceBtn.setAttribute('aria-label', 'Backspace');
     backspaceBtn.textContent = '⌫';
     backspaceBtn.disabled =
-      snap.isWordComplete || snap.typedLetters.length === 0;
+      snap.isWordComplete || snap.isWordFailed || snap.typedLetters.length === 0;
     backspaceBtn.addEventListener('click', () => {
       if (this.engine.backspace()) {
         this.feedbackMessage = '';
@@ -272,15 +320,16 @@ export class SpellingView {
     // Letter Tiles
     const tilesRow = document.createElement('div');
     tilesRow.className = 'sq-tiles-row';
+    const tilesLocked = snap.isWordComplete || snap.isWordFailed;
     for (const tile of snap.tiles) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'sq-tile';
       btn.textContent = tile.letter.toUpperCase();
-      btn.disabled = tile.used;
+      btn.disabled = tile.used || tilesLocked;
       if (tile.used) {
         btn.classList.add('is-used');
-      } else {
+      } else if (!tilesLocked) {
         btn.addEventListener('click', () => {
           const outcome = this.engine.submitTile(tile.id);
           this.handleInputOutcome(outcome, tile.id);
@@ -292,7 +341,11 @@ export class SpellingView {
     }
     fragment.appendChild(tilesRow);
 
-    this.cardEl.replaceChildren(fragment, this.celebrationLayer);
+    this.cardEl.replaceChildren(
+      this.honeycombLayer,
+      fragment,
+      this.celebrationLayer,
+    );
     this.onStateChange();
   }
 
@@ -338,7 +391,7 @@ export class SpellingView {
           : 'Great Practice! 💪';
 
     titleWrap.append(title, subtitle);
-    hero.append(createTrophySvg(), titleWrap);
+    hero.append(createTrophySvg(), titleWrap, createVictoryBeeSvg());
     victory.appendChild(hero);
 
     // 2. KPI summary grid
@@ -424,7 +477,12 @@ export class SpellingView {
 
         const pill = document.createElement('span');
         pill.className = 'sq-error-pill';
-        pill.textContent = `${item.mistakes} ${item.mistakes === 1 ? 'error' : 'errors'}`;
+        const errorText = `${item.mistakes} ${item.mistakes === 1 ? 'error' : 'errors'}`;
+        const retryText =
+          item.failures > 0
+            ? ` • ${item.failures} ${item.failures === 1 ? 'retry' : 'retries'}`
+            : '';
+        pill.textContent = `${errorText}${retryText}`;
 
         errMeta.append(dots, pill);
         row.append(wordInfo, errMeta);
@@ -461,7 +519,11 @@ export class SpellingView {
       for (const item of skippedWords) {
         const pill = document.createElement('span');
         pill.className = 'sq-skipped-pill';
-        pill.textContent = `${item.entry.emoji} ${item.entry.word}`;
+        const errSuffix =
+          item.mistakes > 0
+            ? ` (${item.mistakes} ${item.mistakes === 1 ? 'error' : 'errors'})`
+            : '';
+        pill.textContent = `${item.entry.emoji} ${item.entry.word}${errSuffix}`;
         grid.appendChild(pill);
       }
 
@@ -487,7 +549,11 @@ export class SpellingView {
     });
 
     victory.appendChild(playBtn);
-    this.cardEl.replaceChildren(victory, this.celebrationLayer);
+    this.cardEl.replaceChildren(
+      this.honeycombLayer,
+      victory,
+      this.celebrationLayer,
+    );
     this.spawnCelebrationBurst(14);
   }
 
@@ -572,9 +638,9 @@ export class SpellingView {
       return;
     }
 
-    if (snap.isWordComplete) {
+    if (snap.isWordComplete || snap.isWordFailed) {
       if (event.key === 'Enter') {
-        this.advanceFromCompletedWord();
+        this.advanceToNextWord();
       }
       return;
     }
@@ -613,6 +679,7 @@ export class SpellingView {
     }
 
     if (outcome === 'wrong-letter') {
+      const snap = this.engine.getSnapshot();
       this.sfx.playWrongLetter();
       this.feedbackMessage = 'Try another letter!';
       this.feedbackKind = 'error';
@@ -621,6 +688,7 @@ export class SpellingView {
         feedbackEl.className = 'sq-feedback is-error';
         feedbackEl.textContent = this.feedbackMessage;
       }
+      this.updateStrikeIndicator(snap.consecutiveMistakes, snap.maxStrikes, false);
       this.cardEl.classList.remove('is-mistake');
       void this.cardEl.offsetWidth;
       this.cardEl.classList.add('is-mistake');
@@ -633,6 +701,21 @@ export class SpellingView {
         }
       }
       this.onStateChange();
+      return;
+    }
+
+    if (outcome === 'word-failed') {
+      this.sfx.playWrongLetter();
+      this.feedbackMessage = "3 strikes! We'll try this word again later 🐝";
+      this.feedbackKind = 'error';
+      this.renderState();
+      this.cardEl.classList.remove('is-mistake');
+      void this.cardEl.offsetWidth;
+      this.cardEl.classList.add('is-mistake');
+      this.cancelAutoAdvance();
+      this.autoAdvanceTimer = window.setTimeout(() => {
+        this.advanceToNextWord();
+      }, 1350);
       return;
     }
 
@@ -657,9 +740,29 @@ export class SpellingView {
       this.spawnCelebrationBurstAtSlot(slotIndex, 8);
       this.cancelAutoAdvance();
       this.autoAdvanceTimer = window.setTimeout(() => {
-        this.advanceFromCompletedWord();
+        this.advanceToNextWord();
       }, 950);
     }
+  }
+
+  private updateStrikeIndicator(
+    consecutiveMistakes: number,
+    maxStrikes: number,
+    isFailed: boolean,
+  ): void {
+    const strikesEl = this.cardEl.querySelector('.sq-strikes');
+    if (!strikesEl) {
+      return;
+    }
+    strikesEl.classList.toggle('is-failed', isFailed);
+    strikesEl.setAttribute(
+      'aria-label',
+      `Strikes: ${consecutiveMistakes} of ${maxStrikes}`,
+    );
+    const pips = strikesEl.querySelectorAll('.sq-strike-pip');
+    pips.forEach((pip, idx) => {
+      pip.classList.toggle('is-active', idx < consecutiveMistakes);
+    });
   }
 
   private spawnCelebrationBurstAtSlot(slotIndex: number, count: number): void {
@@ -711,7 +814,7 @@ export class SpellingView {
     }
   }
 
-  private advanceFromCompletedWord(): void {
+  private advanceToNextWord(): void {
     this.cancelAutoAdvance();
     this.speech.cancel();
     this.celebrationLayer.replaceChildren();

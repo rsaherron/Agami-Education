@@ -2,7 +2,7 @@
 
 > **Lightweight, child-friendly HTML5 educational applets by Agami Games** — designed for instant loading in web browsers and `<iframe>` portals like itch.io.
 
-**Agami Education** is a monorepo of modular, standalone educational applets across school subjects. It launches with **Agami Spelling Bee (Spelling Quest)** under `apps/spelling-bee/`, with each applet built and published as its own focused itch.io project while sharing tooling and future core libraries across the workspace.
+**Agami Education** is a monorepo of modular, standalone educational applets across school subjects. It launches with **Agami Spelling Bee** under `apps/spelling-bee/`, with each applet built and published as its own focused itch.io project while sharing tooling and future core libraries across the workspace.
 
 ---
 
@@ -18,13 +18,16 @@
   - Supports **Hear Word** (`Space`) and **Hear Sentence** (`Shift+Space`).
 - **Procedural Web Audio Sound Effects**
   - Zero external audio files—uses the Web Audio API for pentatonic letter chimes, gentle error cues, and word/round completion fanfares.
-- **Child-Friendly HTML/CSS/SVG UI**
-  - High-contrast, responsive layout for desktop, tablet, and phone viewports.
+- **Child-Friendly HTML/CSS/SVG UI & Bee Decorations**
+  - High-contrast, responsive layout for desktop, tablet, and phone viewports with lightweight inline SVG bee-themed accents (`beeDecorations.ts`: academic bee header icon, subtle low-opacity card honeycomb corners, and celebratory round-complete bee medallion).
   - Supports physical keyboards (`A–Z`, `'`, `Backspace`, `Space`, `Shift+Space`, `Enter`) as well as touch/mouse letter tiles and an on-screen `⌫` Backspace button.
   - Per-letter SVG star-burst fireworks as each letter pops into place, subtle red card flash on mistakes, and `prefers-reduced-motion` support.
+- **3-Consecutive-Strikes Retry Mechanic**
+  - A kid-friendly 3-strike indicator on the active word card tracks consecutive wrong letters (and resets back to 0 as soon as a correct letter is typed).
+  - After 3 consecutive mistakes on a word, the game shows an encouraging retry message, briefly highlights the card, and randomly re-queues the word later in the round (never immediately back-to-back when other words remain).
 - **End-of-Round Performance Report**
   - Displays a summary of accuracy percentage, first-try perfect words, total errors, and score with a visual progress bar.
-  - Lists words that needed practice alongside per-word error counts, plus a celebratory grid of words spelled perfectly on the first try.
+  - Lists words that needed practice alongside cumulative per-word error counts and retry counts (e.g., `3 errors • 1 retry`), plus a celebratory grid of words spelled perfectly on the first try.
 - **Mobile-Friendly Teacher Studio (`~` or `⚙️`)**
   - Responsive modal with tap-outside backdrop dismissal and `Esc` keyboard close, enlarged touch targets, and zoom-safe inputs on mobile phones.
   - Alphabetically sorted (`A–Z`) word list with per-word enable/disable checkboxes and a **Toggle All** button for targeted practice sets.
@@ -45,11 +48,13 @@ Agami-Education/
 ├── package.json                        # npm workspaces root + build/test/pack scripts
 ├── tsconfig.base.json                  # Shared strict TypeScript config
 ├── scripts/
-│   └── package-itch.mjs                # Verifies relative paths & zips release/<app>-itch.zip
+│   ├── package-itch.mjs                # Verifies relative paths & zips release/<app>-itch.zip
+│   └── publish-itch.mjs                # Automated itch.io butler push (supports --dry-run)
 ├── PROJECT_STATE.md                    # Living architecture, schemas, and roadmap
 └── apps/
     └── spelling-bee/
-        ├── index.html                  # App shell
+        ├── index.html                  # App shell ("Agami Spelling Bee")
+        ├── itch.config.json            # itch.io publishing target config
         ├── package.json                # @agami/spelling-bee workspace scripts
         ├── tsconfig.json               # Extends ../../tsconfig.base.json
         ├── vite.config.ts              # Relative base ('./') for itch.io iframe hosting
@@ -61,11 +66,12 @@ Agami-Education/
             ├── curriculum/
             │   ├── wordList.ts         # WordEntry model & 104 starter words
             │   ├── wordManager.ts      # Teacher CRUD, A-Z toggling, tier filter, JSON I/O
-            │   └── spellingEngine.ts   # Framework-agnostic state machine + WordResult tracking
+            │   └── spellingEngine.ts   # Framework-agnostic state machine + 3-strike re-queue & WordResult tracking
             ├── storage/
             │   └── persistenceStore.ts # IndexedDB ('agami-spelling-bee-db') + memory fallback
             └── ui/
-                ├── spellingView.ts     # Game view + End-of-Round Performance Report
+                ├── beeDecorations.ts   # Lightweight inline SVG bee & honeycomb UI accents
+                ├── spellingView.ts     # Game view, 3-strike indicator & End-of-Round Performance Report
                 ├── styles.css          # Responsive theme, animations & Teacher Studio modal styles
                 └── teacherOverlay.ts   # Teacher Studio (~ or ⚙️)
 ```
@@ -84,7 +90,7 @@ Agami-Education/
 # Start local dev server (Spelling Bee)
 npm run dev
 
-# Run unit tests across the workspace (Vitest — 25 tests)
+# Run unit tests across the workspace (Vitest — 31 tests)
 npm test
 
 # Type-check and build all workspace applets
@@ -95,6 +101,12 @@ npm run pack:itch
 
 # Build and package all apps in apps/*
 npm run pack:itch:all
+
+# Preview itch.io butler publish without uploading
+npm run publish:itch:dry
+
+# Build, package, and push to itch.io via butler
+npm run publish:itch
 ```
 
 > **Windows PowerShell (portable Node):** If Node is not on your global `PATH`, run:

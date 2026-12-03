@@ -14,7 +14,9 @@
     "preview": "npm --workspace=@agami/spelling-bee run preview",
     "test": "vitest run",
     "pack:itch": "npm run build:spelling-bee && node scripts/package-itch.mjs spelling-bee",
-    "pack:itch:all": "npm run build && node scripts/package-itch.mjs --all"
+    "pack:itch:all": "npm run build && node scripts/package-itch.mjs --all",
+    "publish:itch": "node scripts/publish-itch.mjs spelling-bee",
+    "publish:itch:dry": "node scripts/publish-itch.mjs spelling-bee --dry-run"
   },
   "devDependencies": {
     "typescript": "^5.7.2",

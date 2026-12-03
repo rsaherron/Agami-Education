@@ -65,10 +65,20 @@ body {
 
 .sq-title {
   margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-size: clamp(20px, 3vw, 28px);
   font-weight: 800;
   color: var(--accent-gold);
   letter-spacing: 0.2px;
+}
+
+.sq-header-bee {
+  width: clamp(26px, 3.4vw, 32px);
+  height: clamp(26px, 3.4vw, 32px);
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 4px rgba(5, 10, 26, 0.35));
 }
 
 .sq-header-right {
@@ -138,6 +148,11 @@ body {
   box-shadow: 0 0 0 3px rgba(6, 214, 160, 0.25), 0 18px 42px rgba(5, 10, 26, 0.45);
 }
 
+.sq-card.is-word-failed {
+  border-color: var(--accent-coral);
+  box-shadow: 0 0 0 3px rgba(255, 117, 143, 0.28), 0 18px 42px rgba(5, 10, 26, 0.45);
+}
+
 .sq-card.is-round-complete {
   justify-content: flex-start;
   padding-top: clamp(14px, 2.2vh, 22px);
@@ -148,10 +163,94 @@ body {
   animation: sq-mistake-flash 0.34s ease-out;
 }
 
+.sq-honeycomb-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+  z-index: 0;
+}
+
+.sq-honeycomb-accent {
+  position: absolute;
+  width: 96px;
+  height: 84px;
+  opacity: 0.28;
+  pointer-events: none;
+}
+
+.sq-honeycomb-accent.is-top-left {
+  top: 6px;
+  left: 6px;
+}
+
+.sq-honeycomb-accent.is-bottom-right {
+  bottom: 6px;
+  right: 6px;
+  transform: rotate(180deg);
+}
+
+.sq-card > :not(.sq-honeycomb-layer):not(.sq-celebration-layer):not(.sq-tier-badge):not(.sq-strikes) {
+  position: relative;
+  z-index: 1;
+}
+
+.sq-strikes {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.sq-strikes.is-failed {
+  border-color: rgba(255, 117, 143, 0.6);
+  background: rgba(255, 117, 143, 0.18);
+}
+
+.sq-strikes-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+}
+
+.sq-strikes-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.sq-strike-pip {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(148, 163, 184, 0.25);
+  border: 1.5px solid rgba(148, 163, 184, 0.55);
+  transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.sq-strike-pip.is-active {
+  background: var(--accent-coral);
+  border-color: #fecdd3;
+  box-shadow: 0 0 8px rgba(255, 117, 143, 0.65);
+  transform: scale(1.12);
+}
+
 .sq-tier-badge {
   position: absolute;
   top: 14px;
   right: 16px;
+  z-index: 2;
   font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
@@ -345,6 +444,11 @@ body {
   box-shadow: 0 1px 0 var(--surface-tile-shadow);
 }
 
+.sq-tile:disabled:not(.is-used) {
+  cursor: default;
+  opacity: 0.72;
+}
+
 .sq-tile.is-used {
   background: #1e293b;
   border-color: #334155;
@@ -362,6 +466,7 @@ body {
 .sq-celebration-layer {
   position: absolute;
   inset: 0;
+  z-index: 3;
   pointer-events: none;
   overflow: hidden;
 }
@@ -399,6 +504,13 @@ body {
   height: 56px;
   flex-shrink: 0;
   animation: sq-trophy-bounce 1.4s ease-in-out infinite;
+}
+
+.sq-victory-bee {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  animation: sq-trophy-bounce 1.7s ease-in-out 0.25s infinite;
 }
 
 .sq-victory-title-wrap {
@@ -754,11 +866,31 @@ body {
     gap: 10px;
   }
 
+  .sq-honeycomb-layer {
+    display: none;
+  }
+
   .sq-tier-badge {
     top: 10px;
     right: 10px;
     font-size: 10px;
     padding: 2px 8px;
+  }
+
+  .sq-strikes {
+    top: 10px;
+    left: 10px;
+    padding: 3px 8px;
+    gap: 5px;
+  }
+
+  .sq-strikes-label {
+    font-size: 10px;
+  }
+
+  .sq-strike-pip {
+    width: 8px;
+    height: 8px;
   }
 
   .sq-visual {
@@ -824,6 +956,11 @@ body {
     height: 44px;
   }
 
+  .sq-victory-bee {
+    width: 38px;
+    height: 38px;
+  }
+
   .sq-report-kpis {
     grid-template-columns: repeat(2, 1fr);
     gap: 6px;
@@ -848,7 +985,8 @@ body {
   .sq-tile.is-shake,
   .sq-card.is-mistake,
   .sq-confetti-star,
-  .sq-victory-trophy {
+  .sq-victory-trophy,
+  .sq-victory-bee {
     animation: none;
   }
 }

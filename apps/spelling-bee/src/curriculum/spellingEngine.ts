@@ -1,5 +1,7 @@
 import type { WordEntry } from './wordList';
 
+export const MAX_CONSECUTIVE_STRIKES = 3;
+
 export interface TileOption {
   id: string;
   letter: string;
@@ -10,32 +12,48 @@ export type InputOutcome =
   | 'correct-letter'
   | 'wrong-letter'
   | 'word-complete'
+  | 'word-failed'
   | 'ignored';
 
 export interface WordResult {
   entry: WordEntry;
   mistakes: number;
+  failures: number;
   skipped: boolean;
 }
 
 export interface EngineSnapshot {
   wordIndex: number;
   totalWords: number;
+  completedWords: number;
+  queueLength: number;
   currentEntry: WordEntry;
   typedLetters: string[];
   tiles: TileOption[];
   mistakesOnWord: number;
+  consecutiveMistakes: number;
+  maxStrikes: number;
   totalMistakes: number;
   score: number;
   isWordComplete: boolean;
+  isWordFailed: boolean;
   isRoundComplete: boolean;
   roundResults: WordResult[];
+}
+
+interface WordStats {
+  entry: WordEntry;
+  totalMistakes: number;
+  failures: number;
+  completed: boolean;
+  skipped: boolean;
 }
 
 const DECOY_POOL = 'abcdefghiklmnoprstuw';
 
 export class SpellingEngine {
   private words: WordEntry[];
+  private queue: WordEntry[] = [];
   private readonly rng: () => number;
   private readonly shuffle: boolean;
 
@@ -44,11 +62,14 @@ export class SpellingEngine {
   private tiles: TileOption[] = [];
   private usedTileIds: string[] = [];
   private mistakesOnWord = 0;
+  private consecutiveMistakes = 0;
   private totalMistakes = 0;
   private score = 0;
   private isWordComplete = false;
+  private isWordFailed = false;
   private isRoundComplete = false;
-  private wordResults: WordResult[] = [];
+  private wordStats = new Map<string, WordStats>();
+  private resultOrder: string[] = [];
 
   constructor(
     words: readonly WordEntry[],
@@ -64,6 +85,7 @@ export class SpellingEngine {
     if (this.shuffle) {
       this.shuffleWords();
     }
+    this.queue = [...this.words];
     this.loadWord(0);
   }
 
@@ -79,15 +101,20 @@ export class SpellingEngine {
     return {
       wordIndex: this.wordIndex,
       totalWords: this.words.length,
-      currentEntry: this.words[this.wordIndex],
+      completedWords: this.getCompletedWordsCount(),
+      queueLength: this.queue.length,
+      currentEntry: this.queue[this.wordIndex],
       typedLetters: [...this.typedLetters],
       tiles: this.tiles.map((t) => ({ ...t })),
       mistakesOnWord: this.mistakesOnWord,
+      consecutiveMistakes: this.consecutiveMistakes,
+      maxStrikes: MAX_CONSECUTIVE_STRIKES,
       totalMistakes: this.totalMistakes,
       score: this.score,
       isWordComplete: this.isWordComplete,
+      isWordFailed: this.isWordFailed,
       isRoundComplete: this.isRoundComplete,
-      roundResults: this.wordResults.map((r) => ({ ...r })),
+      roundResults: this.buildRoundResults(),
     };
   }
 
@@ -96,7 +123,7 @@ export class SpellingEngine {
   }
 
   public submitLetter(rawLetter: string): InputOutcome {
-    if (this.isRoundComplete || this.isWordComplete) {
+    if (this.isRoundComplete || this.isWordComplete || this.isWordFailed) {
       return 'ignored';
     }
 
@@ -105,13 +132,11 @@ export class SpellingEngine {
       return 'ignored';
     }
 
-    const target = this.words[this.wordIndex].word.toLowerCase();
+    const target = this.queue[this.wordIndex].word.toLowerCase();
     const expected = target[this.typedLetters.length];
 
     if (letter !== expected) {
-      this.mistakesOnWord += 1;
-      this.totalMistakes += 1;
-      return 'wrong-letter';
+      return this.recordWrongInput();
     }
 
     const matchingTile = this.tiles.find((t) => !t.used && t.letter === letter);
@@ -124,7 +149,7 @@ export class SpellingEngine {
   }
 
   public submitTile(tileId: string): InputOutcome {
-    if (this.isRoundComplete || this.isWordComplete) {
+    if (this.isRoundComplete || this.isWordComplete || this.isWordFailed) {
       return 'ignored';
     }
 
@@ -133,13 +158,11 @@ export class SpellingEngine {
       return 'ignored';
     }
 
-    const target = this.words[this.wordIndex].word.toLowerCase();
+    const target = this.queue[this.wordIndex].word.toLowerCase();
     const expected = target[this.typedLetters.length];
 
     if (tile.letter !== expected) {
-      this.mistakesOnWord += 1;
-      this.totalMistakes += 1;
-      return 'wrong-letter';
+      return this.recordWrongInput();
     }
 
     tile.used = true;
@@ -148,7 +171,12 @@ export class SpellingEngine {
   }
 
   public backspace(): boolean {
-    if (this.isRoundComplete || this.isWordComplete || this.typedLetters.length === 0) {
+    if (
+      this.isRoundComplete ||
+      this.isWordComplete ||
+      this.isWordFailed ||
+      this.typedLetters.length === 0
+    ) {
       return false;
     }
 
@@ -168,7 +196,7 @@ export class SpellingEngine {
       return false;
     }
 
-    if (this.wordIndex + 1 >= this.words.length) {
+    if (this.wordIndex + 1 >= this.queue.length) {
       this.isRoundComplete = true;
       return true;
     }
@@ -181,27 +209,26 @@ export class SpellingEngine {
     if (this.isRoundComplete) {
       return;
     }
-    if (!this.isWordComplete) {
-      this.recordWordResult(
-        this.words[this.wordIndex],
-        this.mistakesOnWord,
-        true,
-      );
+    if (!this.isWordComplete && !this.isWordFailed) {
+      const currentEntry = this.queue[this.wordIndex];
+      const stats = this.getOrCreateWordStats(currentEntry);
+      stats.skipped = true;
+      stats.completed = false;
     }
     this.advanceToNextWord();
   }
 
   public jumpToWord(index: number): void {
-    const clamped = Math.max(0, Math.min(index, this.words.length - 1));
+    const clamped = Math.max(0, Math.min(index, this.queue.length - 1));
     this.isRoundComplete = false;
     this.loadWord(clamped);
   }
 
   public revealCurrentWord(): void {
-    if (this.isRoundComplete || this.isWordComplete) {
+    if (this.isRoundComplete || this.isWordComplete || this.isWordFailed) {
       return;
     }
-    const target = this.words[this.wordIndex].word.toLowerCase();
+    const target = this.queue[this.wordIndex].word.toLowerCase();
     while (this.typedLetters.length < target.length) {
       const nextLetter = target[this.typedLetters.length];
       this.submitLetter(nextLetter);
@@ -212,10 +239,12 @@ export class SpellingEngine {
     this.score = 0;
     this.totalMistakes = 0;
     this.isRoundComplete = false;
-    this.wordResults = [];
+    this.wordStats.clear();
+    this.resultOrder = [];
     if (this.shuffle) {
       this.shuffleWords();
     }
+    this.queue = [...this.words];
     this.loadWord(0);
   }
 
@@ -226,35 +255,96 @@ export class SpellingEngine {
     }
   }
 
+  private recordWrongInput(): InputOutcome {
+    const currentEntry = this.queue[this.wordIndex];
+    const stats = this.getOrCreateWordStats(currentEntry);
+
+    this.mistakesOnWord += 1;
+    this.consecutiveMistakes += 1;
+    this.totalMistakes += 1;
+    stats.totalMistakes += 1;
+
+    if (this.consecutiveMistakes >= MAX_CONSECUTIVE_STRIKES) {
+      this.isWordFailed = true;
+      stats.failures += 1;
+      this.requeueFailedWord(currentEntry);
+      return 'word-failed';
+    }
+
+    return 'wrong-letter';
+  }
+
+  private requeueFailedWord(entry: WordEntry): void {
+    const remainingCount = this.queue.length - (this.wordIndex + 1);
+    if (remainingCount > 0) {
+      const offset = Math.max(
+        0,
+        Math.min(remainingCount - 1, Math.floor(this.rng() * remainingCount)),
+      );
+      const insertIndex = this.wordIndex + 2 + offset;
+      this.queue.splice(insertIndex, 0, entry);
+    } else {
+      this.queue.push(entry);
+    }
+  }
+
   private acceptCorrectLetter(letter: string, target: string): InputOutcome {
+    this.consecutiveMistakes = 0;
     this.typedLetters.push(letter);
 
     if (this.typedLetters.length === target.length) {
       this.isWordComplete = true;
-      this.score += this.mistakesOnWord === 0 ? 10 : 5;
-      this.recordWordResult(
-        this.words[this.wordIndex],
-        this.mistakesOnWord,
-        false,
-      );
+      const currentEntry = this.queue[this.wordIndex];
+      const stats = this.getOrCreateWordStats(currentEntry);
+      this.score += stats.totalMistakes === 0 ? 10 : 5;
+      stats.completed = true;
+      stats.skipped = false;
       return 'word-complete';
     }
 
     return 'correct-letter';
   }
 
-  private recordWordResult(
-    entry: WordEntry,
-    mistakes: number,
-    skipped: boolean,
-  ): void {
-    const existingIdx = this.wordResults.findIndex((r) => r.entry.id === entry.id);
-    const record: WordResult = { entry, mistakes, skipped };
-    if (existingIdx >= 0) {
-      this.wordResults[existingIdx] = record;
-    } else {
-      this.wordResults.push(record);
+  private getOrCreateWordStats(entry: WordEntry): WordStats {
+    let stats = this.wordStats.get(entry.id);
+    if (!stats) {
+      stats = {
+        entry,
+        totalMistakes: 0,
+        failures: 0,
+        completed: false,
+        skipped: false,
+      };
+      this.wordStats.set(entry.id, stats);
+      this.resultOrder.push(entry.id);
     }
+    return stats;
+  }
+
+  private getCompletedWordsCount(): number {
+    let count = 0;
+    for (const stats of this.wordStats.values()) {
+      if (stats.completed || stats.skipped) {
+        count += 1;
+      }
+    }
+    return count;
+  }
+
+  private buildRoundResults(): WordResult[] {
+    const results: WordResult[] = [];
+    for (const id of this.resultOrder) {
+      const stats = this.wordStats.get(id);
+      if (stats && (stats.completed || stats.skipped)) {
+        results.push({
+          entry: stats.entry,
+          mistakes: stats.totalMistakes,
+          failures: stats.failures,
+          skipped: stats.skipped,
+        });
+      }
+    }
+    return results;
   }
 
   private loadWord(index: number): void {
@@ -262,8 +352,10 @@ export class SpellingEngine {
     this.typedLetters = [];
     this.usedTileIds = [];
     this.mistakesOnWord = 0;
+    this.consecutiveMistakes = 0;
     this.isWordComplete = false;
-    this.tiles = this.buildTiles(this.words[index].word.toLowerCase());
+    this.isWordFailed = false;
+    this.tiles = this.buildTiles(this.queue[index].word.toLowerCase());
   }
 
   private buildTiles(word: string): TileOption[] {

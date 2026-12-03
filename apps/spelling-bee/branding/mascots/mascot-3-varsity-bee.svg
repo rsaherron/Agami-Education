@@ -1,0 +1,177 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <radialGradient id="light-bg" cx="50%" cy="44%" r="65%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="68%" stop-color="#f3f7ff"/>
+      <stop offset="100%" stop-color="#e3ecfb"/>
+    </radialGradient>
+    <linearGradient id="bee-gold-v" x1="25%" y1="10%" x2="78%" y2="92%">
+      <stop offset="0%" stop-color="#ffecad"/>
+      <stop offset="52%" stop-color="#ffd166"/>
+      <stop offset="100%" stop-color="#f2a922"/>
+    </linearGradient>
+    <linearGradient id="sweater-navy" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#2a4382"/>
+      <stop offset="55%" stop-color="#1e3163"/>
+      <stop offset="100%" stop-color="#131c36"/>
+    </linearGradient>
+    <linearGradient id="tile-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff0b3"/>
+      <stop offset="48%" stop-color="#ffd166"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+    <linearGradient id="wing-light" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.95"/>
+      <stop offset="60%" stop-color="#7dd3fc" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.52"/>
+    </linearGradient>
+    <filter id="soft-lift" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="16" stdDeviation="16" flood-color="#1e3163" flood-opacity="0.18"/>
+    </filter>
+  </defs>
+
+  <!-- Clean light cream/ivory studio backdrop (light-theme brand variant) -->
+  <rect width="1024" height="1024" fill="url(#light-bg)"/>
+
+  <!-- Warm honey-gold circular medallion badge behind mascot -->
+  <circle cx="512" cy="516" r="392" fill="#fff7db" stroke="#ffd166" stroke-width="10"/>
+  <circle cx="512" cy="516" r="364" fill="none" stroke="#1e3163" stroke-width="3.5" stroke-opacity="0.16" stroke-dasharray="14 12"/>
+
+  <!-- Subtle honeycomb accents inside badge -->
+  <g fill="#ffd166" fill-opacity="0.22" stroke="#f59e0b" stroke-width="3" stroke-opacity="0.32" stroke-linejoin="round">
+    <polygon points="246,272 294,300 294,356 246,384 198,356 198,300"/>
+    <polygon points="294,356 342,384 342,440 294,468 246,440 246,384"/>
+    <polygon points="778,610 826,638 826,694 778,722 730,694 730,638"/>
+    <polygon points="730,694 778,722 778,778 730,806 682,778 682,722"/>
+  </g>
+
+  <!-- Confetti sparkles -->
+  <g>
+    <path d="M182 548 L192 570 L214 580 L192 590 L182 612 L172 590 L150 580 L172 570 Z" fill="#06d6a0"/>
+    <path d="M840 240 L850 262 L872 272 L850 282 L840 304 L830 282 L808 272 L830 262 Z" fill="#38bdf8"/>
+    <circle cx="212" cy="222" r="11" fill="#ff758f"/>
+    <circle cx="852" cy="512" r="9" fill="#ffd166"/>
+    <circle cx="176" cy="766" r="9" fill="#38bdf8"/>
+  </g>
+
+  <!-- Soft floor shadow -->
+  <ellipse cx="486" cy="842" rx="196" ry="26" fill="#1e3163" fill-opacity="0.16"/>
+
+  <!-- Main Varsity Bee Character -->
+  <g filter="url(#soft-lift)">
+    <!-- Sky wings behind shoulders -->
+    <g>
+      <path d="M352 464 C224 342, 126 392, 158 494 C184 574, 290 572, 366 520 Z"
+            fill="url(#wing-light)" stroke="#1e3163" stroke-width="9" stroke-linejoin="round"/>
+      <path d="M328 482 C256 446, 204 452, 184 476" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-opacity="0.8"/>
+
+      <path d="M618 464 C746 342, 844 392, 812 494 C786 574, 680 572, 604 520 Z"
+            fill="url(#wing-light)" stroke="#1e3163" stroke-width="9" stroke-linejoin="round"/>
+      <path d="M642 482 C714 446, 766 452, 786 476" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-opacity="0.8"/>
+    </g>
+
+    <!-- Cute striped bee bottom peeking below varsity sweater + sneakers -->
+    <ellipse cx="486" cy="726" rx="126" ry="72" fill="url(#bee-gold-v)" stroke="#131c36" stroke-width="11"/>
+    <path d="M372 728 Q486 764 600 728 L590 762 Q486 792 382 762 Z" fill="#131c36"/>
+    <!-- Cozy little navy shoes -->
+    <ellipse cx="424" cy="816" rx="44" ry="26" transform="rotate(-6 424 816)" fill="#1e3163" stroke="#131c36" stroke-width="10"/>
+    <path d="M388 824 Q424 834 462 822" fill="none" stroke="#f8fafc" stroke-width="6" stroke-linecap="round"/>
+    <ellipse cx="548" cy="816" rx="44" ry="26" transform="rotate(6 548 816)" fill="#1e3163" stroke="#131c36" stroke-width="10"/>
+    <path d="M510 822 Q548 834 584 824" fill="none" stroke="#f8fafc" stroke-width="6" stroke-linecap="round"/>
+
+    <!-- Cozy Navy & Gold Varsity Sweater Torso -->
+    <path d="M332 508 C312 608, 326 708, 358 738 Q486 766 614 738 C646 708, 660 608, 640 508 C606 470, 550 456, 486 456 C422 456, 366 470, 332 508 Z"
+          fill="url(#sweater-navy)" stroke="#131c36" stroke-width="12" stroke-linejoin="round"/>
+    <!-- Varsity gold bottom ribbed hem band -->
+    <path d="M350 704 Q486 734 622 704 L614 738 Q486 766 358 738 Z"
+          fill="#ffd166" stroke="#131c36" stroke-width="9" stroke-linejoin="round"/>
+    <path d="M354 721 Q486 750 618 721" fill="none" stroke="#1e3163" stroke-width="6"/>
+
+    <!-- Crisp white collared shirt & coral mini tie inside V-neck -->
+    <polygon points="434,460 486,554 538,460" fill="#f8fafc" stroke="#131c36" stroke-width="9" stroke-linejoin="round"/>
+    <!-- Coral collegiate tie -->
+    <polygon points="476,480 496,480 502,526 486,544 470,526" fill="#ff758f" stroke="#131c36" stroke-width="6" stroke-linejoin="round"/>
+    <!-- Gold V-neck sweater trim -->
+    <path d="M416 462 L486 574 L556 462" fill="none" stroke="#ffd166" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M416 462 L486 574 L556 462" fill="none" stroke="#131c36" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.35"/>
+
+    <!-- Varsity "A" gold crest patch on left chest (viewer's right) -->
+    <g transform="translate(418 614)">
+      <polygon points="0,-34 30,-17 30,17 0,34 -30,17 -30,-17" fill="#ffd166" stroke="#f8fafc" stroke-width="5" stroke-linejoin="round"/>
+      <text x="0" y="13" text-anchor="middle" font-family="Segoe UI, Arial Rounded MT Bold, sans-serif" font-weight="900" font-size="38" fill="#131c36">A</text>
+    </g>
+
+    <!-- Left sweater arm (relaxed, resting neatly at side) -->
+    <path d="M344 522 C280 550, 258 606, 272 656 C284 686, 332 676, 354 636"
+          fill="url(#sweater-navy)" stroke="#131c36" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Gold cuff stripe neatly fitted to left sleeve -->
+    <path d="M276 638 Q304 652 332 638" fill="none" stroke="#ffd166" stroke-width="10" stroke-linecap="round"/>
+    <ellipse cx="300" cy="670" rx="29" ry="25" fill="#ffd166" stroke="#131c36" stroke-width="9"/>
+
+    <!-- Bouncy antennae -->
+    <path d="M412 224 C382 152, 336 130, 304 156" fill="none" stroke="#131c36" stroke-width="11" stroke-linecap="round"/>
+    <circle cx="298" cy="160" r="19" fill="#ffd166" stroke="#131c36" stroke-width="9"/>
+    <path d="M560 224 C590 152, 636 130, 668 156" fill="none" stroke="#131c36" stroke-width="11" stroke-linecap="round"/>
+    <circle cx="674" cy="160" r="19" fill="#ffd166" stroke="#131c36" stroke-width="9"/>
+
+    <!-- Plump golden bee head -->
+    <ellipse cx="486" cy="336" rx="156" ry="138" fill="url(#bee-gold-v)" stroke="#131c36" stroke-width="12"/>
+    <ellipse cx="436" cy="256" rx="68" ry="30" transform="rotate(-14 436 256)" fill="#fff8dc" fill-opacity="0.58"/>
+
+    <!-- Rosy cheeks -->
+    <ellipse cx="376" cy="378" rx="28" ry="16" fill="#ff758f" fill-opacity="0.72"/>
+    <ellipse cx="596" cy="378" rx="28" ry="16" fill="#ff758f" fill-opacity="0.72"/>
+
+    <!-- Warm confident eyes -->
+    <g>
+      <ellipse cx="426" cy="338" rx="25" ry="28" fill="#131c36"/>
+      <circle cx="435" cy="328" r="9.5" fill="#ffffff"/>
+      <circle cx="417" cy="350" r="4.5" fill="#ffffff" fill-opacity="0.85"/>
+
+      <ellipse cx="546" cy="338" rx="25" ry="28" fill="#131c36"/>
+      <circle cx="555" cy="328" r="9.5" fill="#ffffff"/>
+      <circle cx="537" cy="350" r="4.5" fill="#ffffff" fill-opacity="0.85"/>
+    </g>
+
+    <!-- Sleek academic round spectacles -->
+    <g>
+      <circle cx="426" cy="338" r="52" fill="#38bdf8" fill-opacity="0.14" stroke="#131c36" stroke-width="12"/>
+      <path d="M394 314 Q410 296 434 300" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-opacity="0.8"/>
+
+      <circle cx="546" cy="338" r="52" fill="#38bdf8" fill-opacity="0.14" stroke="#131c36" stroke-width="12"/>
+      <path d="M514 314 Q530 296 554 300" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-opacity="0.8"/>
+
+      <path d="M478 336 Q486 326 494 336" fill="none" stroke="#131c36" stroke-width="12" stroke-linecap="round"/>
+      <path d="M374 330 L334 320" stroke="#131c36" stroke-width="10" stroke-linecap="round"/>
+      <path d="M598 330 L638 320" stroke="#131c36" stroke-width="10" stroke-linecap="round"/>
+    </g>
+
+    <!-- Big friendly grin -->
+    <path d="M452 390 Q486 428 520 390" fill="none" stroke="#131c36" stroke-width="11" stroke-linecap="round"/>
+    <path d="M462 398 Q486 432 510 398 Q486 408 462 398 Z" fill="#ff758f"/>
+
+    <!-- Right varsity sweater arm holding up the Golden Letter "B" Tile -->
+    <path d="M626 534 C682 544, 718 574, 728 622 C734 654, 686 672, 650 644"
+          fill="url(#sweater-navy)" stroke="#131c36" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M684 584 Q712 574 726 604" fill="none" stroke="#ffd166" stroke-width="12" stroke-linecap="round"/>
+
+    <!-- Gleaming 3D-Beveled Golden Letter "B" Spelling Tile -->
+    <g transform="translate(744 522) rotate(11)">
+      <!-- 3D bottom bevel -->
+      <rect x="-102" y="-88" width="204" height="204" rx="34" fill="#d97706" stroke="#131c36" stroke-width="11"/>
+      <!-- Main tile face -->
+      <rect x="-102" y="-104" width="204" height="204" rx="34" fill="url(#tile-gold)" stroke="#131c36" stroke-width="11"/>
+      <!-- Glossy inner rim -->
+      <rect x="-86" y="-88" width="172" height="172" rx="22" fill="none" stroke="#fffbeb" stroke-width="5" stroke-opacity="0.72"/>
+      <!-- Bold letter B -->
+      <text x="-4" y="42" text-anchor="middle" font-family="Segoe UI, Arial Rounded MT Bold, sans-serif" font-weight="900" font-size="136" fill="#131c36">B</text>
+      <!-- Scrabble-style point value in corner -->
+      <text x="64" y="70" text-anchor="middle" font-family="Segoe UI, Arial Rounded MT Bold, sans-serif" font-weight="800" font-size="34" fill="#1e3163">3</text>
+    </g>
+
+    <!-- Paw holding the golden tile -->
+    <ellipse cx="672" cy="608" rx="34" ry="28" transform="rotate(-14 672 608)" fill="#ffd166" stroke="#131c36" stroke-width="10"/>
+    <!-- Tile glint sparkle -->
+    <path d="M848 408 L858 430 L880 440 L858 450 L848 472 L838 450 L816 440 L838 430 Z" fill="#ffd166" stroke="#131c36" stroke-width="3" stroke-linejoin="round"/>
+  </g>
+</svg>

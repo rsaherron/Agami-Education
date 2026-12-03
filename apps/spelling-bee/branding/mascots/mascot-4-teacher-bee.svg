@@ -1,0 +1,196 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <radialGradient id="bg-teach" cx="50%" cy="46%" r="64%">
+      <stop offset="0%" stop-color="#243c7a"/>
+      <stop offset="65%" stop-color="#162449"/>
+      <stop offset="100%" stop-color="#0f172e"/>
+    </radialGradient>
+    <linearGradient id="bee-gold-t" x1="25%" y1="10%" x2="78%" y2="92%">
+      <stop offset="0%" stop-color="#ffecad"/>
+      <stop offset="52%" stop-color="#ffd166"/>
+      <stop offset="100%" stop-color="#f2a922"/>
+    </linearGradient>
+    <linearGradient id="wing-t" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.92"/>
+      <stop offset="60%" stop-color="#7dd3fc" stop-opacity="0.6"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.42"/>
+    </linearGradient>
+    <linearGradient id="board-frame" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffe082"/>
+      <stop offset="50%" stop-color="#ffd166"/>
+      <stop offset="100%" stop-color="#e59a16"/>
+    </linearGradient>
+    <linearGradient id="board-slate" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1d3557"/>
+      <stop offset="100%" stop-color="#101f3d"/>
+    </linearGradient>
+    <linearGradient id="cap-t" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2b4584"/>
+      <stop offset="100%" stop-color="#131c36"/>
+    </linearGradient>
+    <clipPath id="teacher-body-clip">
+      <ellipse cx="678" cy="610" rx="146" ry="142"/>
+    </clipPath>
+    <filter id="t-shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="16" stdDeviation="16" flood-color="#070c1a" flood-opacity="0.48"/>
+    </filter>
+  </defs>
+
+  <!-- Deep navy classroom background -->
+  <rect width="1024" height="1024" fill="url(#bg-teach)"/>
+
+  <!-- Subtle glowing aura & honeycomb accents -->
+  <circle cx="512" cy="520" r="415" fill="#38bdf8" fill-opacity="0.06"/>
+  <g fill="none" stroke="#ffd166" stroke-width="3" stroke-opacity="0.14" stroke-linejoin="round">
+    <polygon points="846,162 898,192 898,252 846,282 794,252 794,192"/>
+    <polygon points="898,252 950,282 950,342 898,372 846,342 846,282"/>
+    <polygon points="154,742 206,772 206,832 154,862 102,832 102,772"/>
+  </g>
+
+  <!-- Sparkles -->
+  <g>
+    <path d="M168 178 L178 200 L200 210 L178 220 L168 242 L158 220 L136 210 L158 200 Z" fill="#ffd166"/>
+    <path d="M908 342 L916 360 L934 368 L916 376 L908 394 L900 376 L882 368 L900 360 Z" fill="#06d6a0"/>
+    <circle cx="526" cy="176" r="9" fill="#38bdf8"/>
+    <circle cx="888" cy="754" r="10" fill="#ff758f"/>
+    <circle cx="116" cy="512" r="8" fill="#06d6a0"/>
+  </g>
+
+  <!-- Ground shadow -->
+  <ellipse cx="332" cy="842" rx="190" ry="26" fill="#070c1a" fill-opacity="0.5"/>
+  <ellipse cx="688" cy="836" rx="154" ry="24" fill="#070c1a" fill-opacity="0.48"/>
+
+  <!-- Main Composition Group -->
+  <g filter="url(#t-shadow)">
+    <!-- LEFT: Hexagonal Honeycomb Chalkboard on a wooden easel stand -->
+    <g>
+      <!-- Easel wooden legs -->
+      <line x1="254" y1="680" x2="210" y2="836" stroke="#d97706" stroke-width="24" stroke-linecap="round"/>
+      <line x1="254" y1="680" x2="210" y2="836" stroke="#131c36" stroke-width="24" stroke-linecap="round" stroke-opacity="0.22"/>
+      <line x1="414" y1="680" x2="458" y2="836" stroke="#d97706" stroke-width="24" stroke-linecap="round"/>
+      <line x1="334" y1="704" x2="334" y2="824" stroke="#b45309" stroke-width="20" stroke-linecap="round"/>
+      <!-- Easel leg outlines -->
+      <line x1="254" y1="680" x2="210" y2="836" stroke="#ffd166" stroke-width="10" stroke-linecap="round"/>
+      <line x1="414" y1="680" x2="458" y2="836" stroke="#ffd166" stroke-width="10" stroke-linecap="round"/>
+
+      <!-- Outer honey-gold hexagonal board frame -->
+      <polygon points="334,250 534,365 534,595 334,710 134,595 134,365"
+               fill="url(#board-frame)" stroke="#131c36" stroke-width="13" stroke-linejoin="round"/>
+      <!-- Inner slate chalkboard hexagon -->
+      <polygon points="334,284 504,382 504,578 334,676 164,578 164,382"
+               fill="url(#board-slate)" stroke="#131c36" stroke-width="9" stroke-linejoin="round"/>
+      <!-- Subtle chalk honeycomb cell lines on slate -->
+      <polygon points="334,306 485,393 485,567 334,654 183,567 183,393"
+               fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-opacity="0.22" stroke-dasharray="10 8"/>
+
+      <!-- Crisp Chalk Content on the Honeycomb Board -->
+      <!-- Chalk star at top -->
+      <path d="M334 334 L344 356 L368 359 L350 375 L355 398 L334 386 L313 398 L318 375 L300 359 L324 356 Z"
+            fill="#ffd166"/>
+      <!-- "A B C" in friendly crisp chalk typography -->
+      <text x="234" y="502" text-anchor="middle" font-family="Segoe UI, Arial Rounded MT Bold, sans-serif" font-weight="900" font-size="94" fill="#f8fafc">A</text>
+      <text x="334" y="502" text-anchor="middle" font-family="Segoe UI, Arial Rounded MT Bold, sans-serif" font-weight="900" font-size="94" fill="#ffd166">B</text>
+      <text x="434" y="502" text-anchor="middle" font-family="Segoe UI, Arial Rounded MT Bold, sans-serif" font-weight="900" font-size="94" fill="#06d6a0">C</text>
+      <!-- Chalk underline & tiny "1 2 3" / dotted spelling slots below -->
+      <rect x="210" y="534" width="66" height="12" rx="6" fill="#38bdf8" fill-opacity="0.88"/>
+      <rect x="301" y="534" width="66" height="12" rx="6" fill="#ffd166" fill-opacity="0.88"/>
+      <rect x="392" y="534" width="66" height="12" rx="6" fill="#06d6a0" fill-opacity="0.88"/>
+      <path d="M262 590 Q334 614 406 590" fill="none" stroke="#f8fafc" stroke-width="6" stroke-linecap="round" stroke-dasharray="10 12" stroke-opacity="0.65"/>
+
+      <!-- Wooden chalk tray ledge + chalk pieces -->
+      <rect x="214" y="684" width="240" height="28" rx="12" fill="#f59e0b" stroke="#131c36" stroke-width="9"/>
+      <rect x="242" y="668" width="44" height="16" rx="6" fill="#f8fafc" stroke="#131c36" stroke-width="5"/>
+      <rect x="302" y="668" width="38" height="16" rx="6" fill="#ff758f" stroke="#131c36" stroke-width="5"/>
+      <rect x="372" y="662" width="52" height="22" rx="6" fill="#06d6a0" stroke="#131c36" stroke-width="5"/>
+    </g>
+
+    <!-- RIGHT: Cheerful Bee Teacher Character -->
+    <g>
+      <!-- Back fluttering sky wings -->
+      <path d="M754 484 C862 384, 956 420, 932 512 C912 586, 816 586, 748 538 Z"
+            fill="url(#wing-t)" stroke="#bae6fd" stroke-width="8" stroke-linejoin="round"/>
+      <path d="M770 502 C838 470, 888 472, 908 494" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-opacity="0.6"/>
+      <path d="M746 550 C834 558, 874 612, 838 648 C806 680, 750 644, 730 594 Z"
+            fill="url(#wing-t)" stroke="#bae6fd" stroke-width="7" stroke-linejoin="round"/>
+      <!-- Left inner wing peeking slightly -->
+      <path d="M598 490 C542 426, 488 452, 514 514 C534 560, 582 558, 606 534 Z"
+            fill="url(#wing-t)" stroke="#bae6fd" stroke-width="7" stroke-linejoin="round"/>
+
+      <!-- Cute little stinger -->
+      <path d="M674 736 L696 782 L714 736 Z" fill="#131c36" stroke="#131c36" stroke-width="9" stroke-linejoin="round"/>
+
+      <!-- Plump golden striped body -->
+      <ellipse cx="678" cy="610" rx="146" ry="142" fill="url(#bee-gold-t)"/>
+      <g clip-path="url(#teacher-body-clip)">
+        <path d="M524 584 Q678 632 832 584 L832 636 Q678 684 524 636 Z" fill="#162140"/>
+        <path d="M532 668 Q678 712 824 668 L824 720 Q678 764 532 720 Z" fill="#162140"/>
+      </g>
+      <ellipse cx="678" cy="610" rx="146" ry="142" fill="none" stroke="#131c36" stroke-width="11"/>
+
+      <!-- Cute feet -->
+      <ellipse cx="628" cy="744" rx="30" ry="18" transform="rotate(-10 628 744)" fill="#162140" stroke="#131c36" stroke-width="8"/>
+      <ellipse cx="730" cy="744" rx="30" ry="18" transform="rotate(10 730 744)" fill="#162140" stroke="#131c36" stroke-width="8"/>
+
+      <!-- Crisp Mint Academic Collar / Neckerchief -->
+      <path d="M582 504 Q678 552 774 504 L746 558 Q678 576 610 558 Z"
+            fill="#06d6a0" stroke="#131c36" stroke-width="9" stroke-linejoin="round"/>
+      <!-- Little coral lapel pin -->
+      <circle cx="678" cy="542" r="14" fill="#ff758f" stroke="#131c36" stroke-width="7"/>
+
+      <!-- Cute head -->
+      <ellipse cx="678" cy="414" rx="134" ry="122" fill="url(#bee-gold-t)" stroke="#131c36" stroke-width="11"/>
+      <ellipse cx="642" cy="348" rx="56" ry="26" transform="rotate(-14 642 348)" fill="#fff8dc" fill-opacity="0.5"/>
+
+      <!-- Rosy coral cheeks -->
+      <ellipse cx="584" cy="450" rx="24" ry="14" fill="#ff758f" fill-opacity="0.72"/>
+      <ellipse cx="772" cy="450" rx="24" ry="14" fill="#ff758f" fill-opacity="0.72"/>
+
+      <!-- Cheerful welcoming eyes -->
+      <ellipse cx="626" cy="414" rx="21" ry="24" fill="#131c36"/>
+      <circle cx="634" cy="406" r="8" fill="#ffffff"/>
+      <circle cx="619" cy="424" r="3.8" fill="#ffffff" fill-opacity="0.85"/>
+
+      <ellipse cx="730" cy="414" rx="21" ry="24" fill="#131c36"/>
+      <circle cx="738" cy="406" r="8" fill="#ffffff"/>
+      <circle cx="723" cy="424" r="3.8" fill="#ffffff" fill-opacity="0.85"/>
+
+      <!-- Teacher round spectacles -->
+      <circle cx="626" cy="414" r="44" fill="#e0f2fe" fill-opacity="0.2" stroke="#131c36" stroke-width="11"/>
+      <path d="M599 394 Q612 380 632 382" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-opacity="0.72"/>
+      <circle cx="730" cy="414" r="44" fill="#e0f2fe" fill-opacity="0.2" stroke="#131c36" stroke-width="11"/>
+      <path d="M703 394 Q716 380 736 382" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-opacity="0.72"/>
+      <path d="M670 412 Q678 404 686 412" fill="none" stroke="#131c36" stroke-width="11" stroke-linecap="round"/>
+      <path d="M582 406 L552 398" stroke="#131c36" stroke-width="9" stroke-linecap="round"/>
+      <path d="M774 406 L804 398" stroke="#131c36" stroke-width="9" stroke-linecap="round"/>
+
+      <!-- Encouraging open smile -->
+      <path d="M648 460 Q678 492 708 460" fill="none" stroke="#131c36" stroke-width="10" stroke-linecap="round"/>
+      <path d="M656 467 Q678 496 700 467 Q678 476 656 467 Z" fill="#ff758f"/>
+
+      <!-- Mortarboard Graduation Cap -->
+      <g transform="rotate(6 678 292)">
+        <path d="M590 320 L600 268 L756 268 L766 320 Q678 346 590 320 Z"
+              fill="#1e3163" stroke="#131c36" stroke-width="10" stroke-linejoin="round"/>
+        <path d="M595 306 Q678 330 761 306" fill="none" stroke="#ffd166" stroke-width="6" stroke-linecap="round"/>
+        <polygon points="678,192 848,254 678,304 508,254"
+                 fill="url(#cap-t)" stroke="#131c36" stroke-width="10" stroke-linejoin="round"/>
+        <polygon points="678,204 826,254 678,292 530,254"
+                 fill="none" stroke="#06d6a0" stroke-width="3" stroke-opacity="0.55"/>
+        <path d="M678 248 L802 268 L812 346" fill="none" stroke="#ffd166" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="678" cy="248" r="12" fill="#ffd166" stroke="#131c36" stroke-width="6"/>
+        <path d="M802 342 L822 342 L832 384 Q812 392 792 384 Z"
+              fill="#ffd166" stroke="#131c36" stroke-width="7" stroke-linejoin="round"/>
+      </g>
+
+      <!-- Sleek wooden pointer stick aimed toward "A B C" on the honeycomb chalkboard -->
+      <line x1="598" y1="612" x2="438" y2="518" stroke="#131c36" stroke-width="24" stroke-linecap="round"/>
+      <line x1="598" y1="612" x2="438" y2="518" stroke="#ffd166" stroke-width="11" stroke-linecap="round"/>
+      <!-- Glowing pointer tip star -->
+      <circle cx="436" cy="517" r="11" fill="#ff758f" stroke="#131c36" stroke-width="5"/>
+
+      <!-- Cute mittens: left holding pointer, right resting warmly at side -->
+      <ellipse cx="586" cy="608" rx="32" ry="26" transform="rotate(-16 586 608)" fill="#243c78" stroke="#131c36" stroke-width="9"/>
+      <ellipse cx="798" cy="618" rx="30" ry="24" transform="rotate(18 798 618)" fill="#243c78" stroke="#131c36" stroke-width="9"/>
+    </g>
+  </g>
+</svg>
