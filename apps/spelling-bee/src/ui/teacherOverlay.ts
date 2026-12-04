@@ -1,4 +1,4 @@
-import type { SpeechService } from '../audio/speechService';
+import type { SpeechService } from '@agami/audio';
 import type { SpellingEngine } from '../curriculum/spellingEngine';
 import type { DifficultyTier, WordEntry } from '../curriculum/wordList';
 import type { DifficultyFilter, WordManager } from '../curriculum/wordManager';

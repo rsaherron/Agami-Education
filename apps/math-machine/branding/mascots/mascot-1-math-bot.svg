@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <radialGradient id="bg-m1" cx="50%" cy="45%" r="65%">
+      <stop offset="0%" stop-color="#243c7a"/>
+      <stop offset="65%" stop-color="#162449"/>
+      <stop offset="100%" stop-color="#0f172e"/>
+    </radialGradient>
+    <linearGradient id="bot-sky" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#7dd3fc"/>
+      <stop offset="52%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+    <linearGradient id="bot-navy" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#3e64b8"/>
+      <stop offset="100%" stop-color="#1e3163"/>
+    </linearGradient>
+    <linearGradient id="bot-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffecad"/>
+      <stop offset="55%" stop-color="#ffd166"/>
+      <stop offset="100%" stop-color="#f2a922"/>
+    </linearGradient>
+    <filter id="m1-shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#070c1a" flood-opacity="0.52"/>
+    </filter>
+  </defs>
+
+  <rect width="1024" height="1024" fill="url(#bg-m1)"/>
+  <circle cx="512" cy="512" r="400" fill="#38bdf8" fill-opacity="0.06"/>
+
+  <!-- Subtle circuit accents -->
+  <g fill="none" stroke="#38bdf8" stroke-width="4" stroke-opacity="0.18" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M110 210 H210 L260 260 H340"/>
+    <circle cx="340" cy="260" r="9" fill="#38bdf8" fill-opacity="0.24"/>
+    <path d="M910 780 H790 L740 730 H660"/>
+    <circle cx="660" cy="730" r="9" fill="#ffd166" fill-opacity="0.28"/>
+  </g>
+
+  <!-- Sparkles -->
+  <g>
+    <path d="M180 190 L191 214 L215 225 L191 236 L180 260 L169 236 L145 225 L169 214 Z" fill="#ffd166"/>
+    <path d="M852 210 L860 228 L878 236 L860 244 L852 262 L844 244 L826 236 L844 228 Z" fill="#06d6a0"/>
+    <circle cx="152" cy="690" r="10" fill="#ff758f"/>
+    <circle cx="876" cy="620" r="11" fill="#38bdf8"/>
+  </g>
+
+  <!-- Floating operator tiles -->
+  <g filter="url(#m1-shadow)">
+    <g transform="rotate(-10 216 376)">
+      <rect x="156" y="316" width="120" height="120" rx="26" fill="#2f4d91" stroke="#131c36" stroke-width="10"/>
+      <rect x="166" y="324" width="100" height="96" rx="18" fill="none" stroke="#ffd166" stroke-width="4" stroke-opacity="0.5"/>
+      <text x="216" y="402" text-anchor="middle" font-family="Segoe UI, Arial Rounded MT Bold, sans-serif" font-weight="900" font-size="84" fill="#ffd166">+</text>
+    </g>
+    <g transform="rotate(9 810 348)">
+      <rect x="750" y="288" width="120" height="120" rx="26" fill="#2f4d91" stroke="#131c36" stroke-width="10"/>
+      <rect x="760" y="296" width="100" height="96" rx="18" fill="none" stroke="#06d6a0" stroke-width="4" stroke-opacity="0.5"/>
+      <text x="810" y="374" text-anchor="middle" font-family="Segoe UI, Arial Rounded MT Bold, sans-serif" font-weight="900" font-size="84" fill="#06d6a0">×</text>
+    </g>
+    <g transform="rotate(8 232 630)">
+      <rect x="176" y="574" width="112" height="112" rx="24" fill="#2f4d91" stroke="#131c36" stroke-width="10"/>
+      <text x="232" y="655" text-anchor="middle" font-family="Segoe UI, Arial Rounded MT Bold, sans-serif" font-weight="900" font-size="78" fill="#38bdf8">−</text>
+    </g>
+    <g transform="rotate(-8 804 646)">
+      <rect x="748" y="590" width="112" height="112" rx="24" fill="#2f4d91" stroke="#131c36" stroke-width="10"/>
+      <text x="804" y="671" text-anchor="middle" font-family="Segoe UI, Arial Rounded MT Bold, sans-serif" font-weight="900" font-size="78" fill="#ff758f">÷</text>
+    </g>
+  </g>
+
+  <!-- Ground shadow -->
+  <ellipse cx="512" cy="868" rx="210" ry="28" fill="#070c1a" fill-opacity="0.52"/>
+
+  <!-- Friendly Blocky Math Bot -->
+  <g filter="url(#m1-shadow)">
+    <!-- Legs & Feet -->
+    <rect x="422" y="756" width="46" height="62" rx="14" fill="url(#bot-navy)" stroke="#131c36" stroke-width="11"/>
+    <rect x="556" y="756" width="46" height="62" rx="14" fill="url(#bot-navy)" stroke="#131c36" stroke-width="11"/>
+    <rect x="400" y="802" width="90" height="44" rx="20" fill="url(#bot-gold)" stroke="#131c36" stroke-width="11"/>
+    <rect x="534" y="802" width="90" height="44" rx="20" fill="url(#bot-gold)" stroke="#131c36" stroke-width="11"/>
+
+    <!-- Waving Left Arm + Resting Right Arm -->
+    <path d="M352 572 L248 492 L248 416" fill="none" stroke="#131c36" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M352 572 L248 492 L248 416" fill="none" stroke="url(#bot-sky)" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="248" cy="404" r="32" fill="url(#bot-gold)" stroke="#131c36" stroke-width="10"/>
+
+    <path d="M672 572 L738 624 L732 706" fill="none" stroke="#131c36" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M672 572 L738 624 L732 706" fill="none" stroke="url(#bot-sky)" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="732" cy="716" r="32" fill="url(#bot-gold)" stroke="#131c36" stroke-width="10"/>
+
+    <!-- Blocky Torso -->
+    <rect x="348" y="520" width="328" height="252" rx="48" fill="url(#bot-navy)" stroke="#131c36" stroke-width="12"/>
+    <!-- Chest Console Panel -->
+    <rect x="394" y="566" width="236" height="156" rx="28" fill="#131c36" stroke="#5374bd" stroke-width="7"/>
+    <rect x="420" y="592" width="184" height="58" rx="14" fill="#1b3163" stroke="#38bdf8" stroke-width="4"/>
+    <text x="512" y="635" text-anchor="middle" font-family="Segoe UI, Arial Rounded MT Bold, sans-serif" font-weight="900" font-size="38" fill="#06d6a0">2 + 2 = 4</text>
+    <!-- Chest Indicator Buttons -->
+    <circle cx="446" cy="686" r="15" fill="#ffd166"/>
+    <circle cx="512" cy="686" r="15" fill="#06d6a0"/>
+    <circle cx="578" cy="686" r="15" fill="#ff758f"/>
+
+    <!-- Neck Collar -->
+    <rect x="458" y="486" width="108" height="44" rx="14" fill="url(#bot-gold)" stroke="#131c36" stroke-width="10"/>
+
+    <!-- Antenna -->
+    <line x1="512" y1="242" x2="512" y2="162" stroke="#ffd166" stroke-width="18" stroke-linecap="round"/>
+    <circle cx="512" cy="146" r="32" fill="#06d6a0" stroke="#131c36" stroke-width="10"/>
+    <circle cx="502" cy="136" r="9" fill="#ecfdf5" fill-opacity="0.7"/>
+
+    <!-- Side Ear Bolts -->
+    <rect x="282" y="328" width="44" height="86" rx="16" fill="url(#bot-gold)" stroke="#131c36" stroke-width="11"/>
+    <rect x="698" y="328" width="44" height="86" rx="16" fill="url(#bot-gold)" stroke="#131c36" stroke-width="11"/>
+
+    <!-- Blocky Head -->
+    <rect x="320" y="236" width="384" height="256" rx="54" fill="url(#bot-sky)" stroke="#131c36" stroke-width="12"/>
+    <rect x="358" y="256" width="150" height="22" rx="11" fill="#e0f2fe" fill-opacity="0.5"/>
+
+    <!-- Dark LED Visor -->
+    <rect x="362" y="286" width="300" height="156" rx="34" fill="#131c36" stroke="#1e3163" stroke-width="8"/>
+    <!-- Glowing Mint Eyes -->
+    <rect x="404" y="320" width="60" height="58" rx="18" fill="#06d6a0"/>
+    <circle cx="424" cy="338" r="10" fill="#ecfdf5"/>
+    <rect x="560" y="320" width="60" height="58" rx="18" fill="#06d6a0"/>
+    <circle cx="580" cy="338" r="10" fill="#ecfdf5"/>
+    <!-- Coral Cheeks -->
+    <ellipse cx="394" cy="398" rx="22" ry="12" fill="#ff758f" fill-opacity="0.8"/>
+    <ellipse cx="630" cy="398" rx="22" ry="12" fill="#ff758f" fill-opacity="0.8"/>
+    <!-- Cheerful Smile -->
+    <path d="M460 398 Q512 434 564 398" fill="none" stroke="#ffd166" stroke-width="14" stroke-linecap="round"/>
+  </g>
+</svg>

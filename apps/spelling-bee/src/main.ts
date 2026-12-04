@@ -1,5 +1,4 @@
-import { SoundEffects } from './audio/soundEffects';
-import { SpeechService } from './audio/speechService';
+import { SoundEffects, SpeechService } from '@agami/audio';
 import { SpellingEngine } from './curriculum/spellingEngine';
 import { STARTER_WORDS } from './curriculum/wordList';
 import { WordManager } from './curriculum/wordManager';

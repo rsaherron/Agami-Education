@@ -1,5 +1,4 @@
-import type { SoundEffects } from '../audio/soundEffects';
-import type { SpeechService } from '../audio/speechService';
+import type { SoundEffects, SpeechService } from '@agami/audio';
 import type {
   InputOutcome,
   SpellingEngine,

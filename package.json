@@ -4,19 +4,26 @@
   "private": true,
   "type": "module",
   "workspaces": [
+    "packages/*",
     "apps/*"
   ],
   "scripts": {
     "dev": "npm --workspace=@agami/spelling-bee run dev",
     "dev:spelling-bee": "npm --workspace=@agami/spelling-bee run dev",
+    "dev:math-machine": "npm --workspace=@agami/math-machine run dev",
     "build": "npm run build --workspaces",
     "build:spelling-bee": "npm --workspace=@agami/spelling-bee run build",
+    "build:math-machine": "npm --workspace=@agami/math-machine run build",
     "preview": "npm --workspace=@agami/spelling-bee run preview",
+    "preview:math-machine": "npm --workspace=@agami/math-machine run preview",
     "test": "vitest run",
     "pack:itch": "npm run build:spelling-bee && node scripts/package-itch.mjs spelling-bee",
+    "pack:itch:math-machine": "npm run build:math-machine && node scripts/package-itch.mjs math-machine",
     "pack:itch:all": "npm run build && node scripts/package-itch.mjs --all",
     "publish:itch": "node scripts/publish-itch.mjs spelling-bee",
-    "publish:itch:dry": "node scripts/publish-itch.mjs spelling-bee --dry-run"
+    "publish:itch:dry": "node scripts/publish-itch.mjs spelling-bee --dry-run",
+    "publish:itch:math-machine": "node scripts/publish-itch.mjs math-machine",
+    "publish:itch:math-machine:dry": "node scripts/publish-itch.mjs math-machine --dry-run"
   },
   "devDependencies": {
     "typescript": "^5.7.2",

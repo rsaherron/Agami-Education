@@ -148,7 +148,7 @@ describe('SpeechService', () => {
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
-  it('speaks words and sentences with selected voice and child-friendly settings', () => {
+  it('speaks words, arbitrary prompt text, and sentences with selected voice and child-friendly settings', () => {
     const aria = makeVoice({ name: 'Microsoft Aria Natural', lang: 'en-US', voiceURI: 'aria' });
     const synth = new FakeSpeechSynthesis([aria]);
     const service = new SpeechService({ synth, createUtterance: createFakeUtterance });
@@ -165,11 +165,17 @@ describe('SpeechService', () => {
       voice: aria,
     });
 
-    expect(service.speakSentence('  The rocket zoomed up.  ')).toBe(true);
+    expect(service.speakText('  3 plus 4 equals what?  ')).toBe(true);
     expect(synth.cancelCalls).toBe(2);
     expect(synth.spoken).toHaveLength(2);
-    expect(synth.spoken[1].text).toBe('The rocket zoomed up.');
-    expect(synth.spoken[1].rate).toBeCloseTo(DEFAULT_SPEECH_SETTINGS.rate + 0.04, 5);
+    expect(synth.spoken[1].text).toBe('3 plus 4 equals what?');
+    expect(synth.spoken[1].rate).toBe(DEFAULT_SPEECH_SETTINGS.rate);
+
+    expect(service.speakSentence('  The rocket zoomed up.  ')).toBe(true);
+    expect(synth.cancelCalls).toBe(3);
+    expect(synth.spoken).toHaveLength(3);
+    expect(synth.spoken[2].text).toBe('The rocket zoomed up.');
+    expect(synth.spoken[2].rate).toBeCloseTo(DEFAULT_SPEECH_SETTINGS.rate + 0.04, 5);
   });
 
   it('narrates word then sentence after pause, and aborts queued sentence on cancel or mute', () => {
@@ -224,6 +230,7 @@ describe('SpeechService', () => {
     });
     expect(unsupported.isSupported()).toBe(false);
     expect(unsupported.speakWord('cat')).toBe(false);
+    expect(unsupported.speakText('2 plus 2 equals what?')).toBe(false);
     expect(unsupported.speakSentence('The cat sat.')).toBe(false);
 
     const throwingSynth: SpeechSynthesisLike = {

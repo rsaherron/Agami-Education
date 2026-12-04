@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SPEECH_SETTINGS } from '../audio/speechService';
+import { DEFAULT_SPEECH_SETTINGS } from '@agami/audio';
 import { STARTER_WORDS } from '../curriculum/wordList';
 import {
   DB_NAME,

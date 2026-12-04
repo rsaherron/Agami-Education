@@ -18,23 +18,41 @@ export class SoundEffects {
   }
 
   public playCorrectLetter(stepIndex: number): void {
+    this.playCorrectStep(stepIndex);
+  }
+
+  public playCorrectStep(stepIndex: number): void {
     if (this.muted) return;
     const freq = PENTATONIC_HZ[stepIndex % PENTATONIC_HZ.length];
     this.playTone(freq, 0.12, 'triangle', 0.16);
   }
 
   public playWrongLetter(): void {
+    this.playWrong();
+  }
+
+  public playWrong(): void {
     if (this.muted) return;
     this.playTone(196, 0.1, 'sine', 0.14, 0);
     this.playTone(164.81, 0.14, 'sine', 0.12, 0.09);
   }
 
   public playWordComplete(): void {
+    this.playProblemComplete();
+  }
+
+  public playProblemComplete(): void {
     if (this.muted) return;
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((hz, idx) => {
       this.playTone(hz, 0.16, 'triangle', 0.15, idx * 0.08);
     });
+  }
+
+  public playRobotBlip(): void {
+    if (this.muted) return;
+    this.playTone(740, 0.055, 'square', 0.045, 0);
+    this.playTone(987.77, 0.075, 'triangle', 0.09, 0.045);
   }
 
   public playRoundComplete(): void {

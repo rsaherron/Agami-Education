@@ -169,7 +169,7 @@ function sanitizeSettings(input?: Partial<SpeechSettings>): SpeechSettings {
 
 /**
  * Manages Web Speech API voice selection, child-friendly speech parameters,
- * and word/sentence narration with restricted-iframe resilience.
+ * and word/sentence/prompt narration with restricted-iframe resilience.
  */
 export class SpeechService {
   private readonly synth: SpeechSynthesisLike | null;
@@ -280,14 +280,18 @@ export class SpeechService {
     }
   }
 
-  public speakWord(word: string): boolean {
-    const trimmed = word.trim();
+  public speakText(text: string): boolean {
+    const trimmed = text.trim();
     if (!trimmed || this.muted || !this.synth) {
       return false;
     }
 
     this.cancel();
     return this.speakUtterance(trimmed, this.settings.rate);
+  }
+
+  public speakWord(word: string): boolean {
+    return this.speakText(word);
   }
 
   public speakSentence(sentence: string): boolean {

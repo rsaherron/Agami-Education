@@ -13,6 +13,10 @@
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+    "paths": {
+      "@agami/audio": ["./packages/audio/src/index.ts"],
+      "@agami/storage": ["./packages/storage/src/index.ts"]
+    }
   }
 }
