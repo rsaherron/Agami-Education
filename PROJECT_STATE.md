@@ -65,7 +65,7 @@ Agami-Education/
     │           └── teacherOverlay.ts             # Mobile-friendly Teacher Studio (~ or ⚙️)
     └── math-machine/
         ├── index.html                            # Entry HTML shell ("Agami Math Machine")
-        ├── itch.config.json                      # itch.io publishing target metadata ('agami-math-machine')
+        ├── itch.config.json                      # itch.io publishing target metadata ('math-machine')
         ├── package.json                          # @agami/math-machine workspace scripts
         ├── tsconfig.json                         # Extends ../../tsconfig.base.json
         ├── vite.config.ts                        # Relative base ('./') + @agami/* aliases
@@ -165,8 +165,9 @@ Agami-Education/
   - Built composable toggles (Operations `+ − × ÷`, Missing Parts `Result / Number / Sign`, Max Ceiling `10..1000`, `± Negatives`, Equation Orientation `Mixed / Horizontal / Vertical`, Round Length `5..30`, and Teacher Lock) in both main quick-bar and Teacher Studio.
   - Implemented `isEquationTrue` mathematical truth evaluation (accepts any true answer on ambiguous puzzles; guarantees false distractors and exact integer division).
   - Built reactive **Friendly Blocky Robot** companion (`robotDecorations.ts`), horizontal, vertical stacked (`+`, `−`, `×`), and vertical division-house (`÷`) equation layouts with whole-answer choice tiles + physical keyboard entry, 3-strike re-queue, End-of-Round Performance Report, `agami-math-machine-db` persistence, and `1024×1024` branding SVGs/PNGs.
-- [ ] **GitHub Remote Sync (In progress):**
-  - `origin` remote configured (`https://github.com/rsaherron/Agami-Education.git`); awaiting user credential sign-in for `git push -u origin main`.
+  - Released `math-machine-v1.0` on itch.io (`agamigames/math-machine:html5`).
+- [x] **GitHub Remote Sync:**
+  - Synced `main` and release tags with `origin` (`https://github.com/rsaherron/Agami-Education.git`).
 
 ---
 
