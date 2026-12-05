@@ -96,10 +96,11 @@ Agami-Education/
 ## 3. Data & Storage Schemas
 
 ### Spelling Bee (`apps/spelling-bee`)
-- **`WordEntry`** (`wordList.ts`): `{ id, word, hint, sentence, difficulty: 'easy' | 'medium' | 'hard', emoji, iconId? }`
+- **`WordEntry`** (`wordList.ts`): `{ id, word, hint, sentence, difficulty: 'easy' | 'medium' | 'hard', emoji, iconId?, enabled? }`
+- **`RoundLength`** (`spellingEngine.ts`): `5 | 10 | 20 | 30 | 50 | 'all'` (default `10`), plus `allowedTiers: DifficultyTier[]` in `EngineSnapshot`
 - **`WordResult`** (`spellingEngine.ts`): `{ entry: WordEntry, mistakes: number, failures: number, skipped: boolean }`
-- **`SpeechSettings`** (`packages/audio/src/speechService.ts`): `{ lang: 'en-US', rate: 0.82, pitch: 1.08, volume: 1.0, voiceURI: string | null }`
-- **`IndexedDB`** (`agami-spelling-bee-db`, Version `1`): stores `wordLists` (`id: 'active'`) and `settings` (`id: 'app'`), with `memory-fallback` when third-party `<iframe>` storage is restricted.
+- **`SpeechSettings`** (`packages/audio/src/speechService.ts`): `{ lang: 'en-US', rate: 0.9, pitch: 1.04, volume: 1.0, voiceURI: string | null }` (auto-prefers natural `en-GB`/`en-AU` female voices with `rate: 0.96, pitch: 0.92` when uncustomized)
+- **`IndexedDB`** (`agami-spelling-bee-db`, Version `1`): stores `wordLists` (`id: 'active'`, including `enabledTiers`) and `settings` (`id: 'app'`, including `roundLength`), with `memory-fallback` when third-party `<iframe>` storage is restricted.
 
 ### Math Machine (`apps/math-machine`)
 - **`MathMachineConfig`** (`src/curriculum/mathTypes.ts`):
@@ -155,8 +156,9 @@ Agami-Education/
 ## 4. Milestone Progress
 
 - [x] **Local Git Baseline:** Initialized `main` branch and committed baseline prototype.
-- [x] **Milestone 1–4 & v1 Polish — Agami Spelling Bee (`apps/spelling-bee`):**
-  - Web Speech API voice ranking & narration, Teacher Studio (`~` / `⚙️`), iframe-safe `agami-spelling-bee-db` IndexedDB persistence, pure HTML/CSS/SVG UI, 3-consecutive-strikes random re-queue, End-of-Round Performance Report, and inline SVG bee/honeycomb accents.
+- [x] **Milestone 1–4 & v1.1 Polish — Agami Spelling Bee (`apps/spelling-bee`):**
+  - Web Speech API UK/AU female default voice ranking & narration (`@agami/audio`), auto-play word+sentence with first-gesture recovery, speaker-button mute bypass, Teacher Studio (`~` / `⚙️`) with live word search & per-word toggles, 300-word K–5 bank (`100 easy / 100 medium / 100 hard`), main-screen `[Easy] [Medium] [Hard]` toggles, configurable round length (`5..50, All`), animated mood-reactive Scholar Bee companion (`beeDecorations.ts`), 3-consecutive-strikes random re-queue, End-of-Round Performance Report with allowed categories, and iframe-safe `agami-spelling-bee-db` IndexedDB persistence.
+  - Released `v1.1` on itch.io (`agamigames/agami-spelling-bee:html5`).
 - [x] **Milestone 5 — Extract Shared Packages (`packages/audio`, `packages/storage`):**
   - Extracted `SoundEffects` + `SpeechService` into `@agami/audio` and `IndexedDbClient` into `@agami/storage` with symlink-free `tsconfig.base.json` paths and Vite/Vitest aliases.
 - [x] **Milestone 6 — Applet #2: Agami Math Machine (`apps/math-machine`):**
@@ -171,7 +173,7 @@ Agami-Education/
 ## 5. Roadmap & Backlog
 
 ### Applet Polishing & Suite Enhancements
-- [ ] **Agami Spelling Bee — Mascot Character Pass:** Give Spelling Bee's bee mascot a more prominent, expressive on-card companion presence matching Math Machine's reactive blocky robot.
+- [x] **Agami Spelling Bee — Mascot Character Pass:** Added expressive, animated mood-reactive Scholar Bee companion (`beeDecorations.ts`).
 - [ ] **Add Cross-Applet Discovery Link:** Add a subtle **"More Agami Education tools ↗"** link inside Teacher Studio pointing to the itch.io creator profile/collection (visible to teachers/parents without distracting students).
 
 ### Upcoming Applets

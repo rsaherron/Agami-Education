@@ -224,7 +224,30 @@ function resolveNpmCliJs() {
   return null;
 }
 
-function getExactGitTag() {
+function getExactGitTag(appName) {
+  try {
+    const appTags = execFileSync(
+      'git',
+      ['tag', '--points-at', 'HEAD', '--list', `${appName}-v*`, '--sort=-v:refname'],
+      {
+        cwd: repoRoot,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      },
+    )
+      .trim()
+      .split(/\r?\n/)
+      .filter(Boolean);
+    if (appTags.length > 0) {
+      const prefix = `${appName}-`;
+      return appTags[0].startsWith(prefix)
+        ? appTags[0].slice(prefix.length)
+        : appTags[0];
+    }
+  } catch {
+    // Ignore git lookup failures and fall back below
+  }
+
   try {
     return execFileSync('git', ['describe', '--tags', '--exact-match'], {
       cwd: repoRoot,
@@ -340,7 +363,7 @@ function main() {
     itchConfig.channel ||
     ''
   ).trim();
-  const gitTag = getExactGitTag();
+  const gitTag = getExactGitTag(appName);
   const rawVersion = (
     args.version ||
     process.env.RELEASE_VERSION ||
