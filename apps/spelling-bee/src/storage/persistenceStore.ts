@@ -1,6 +1,7 @@
 import type { SpeechSettings } from '@agami/audio';
 import { IndexedDbClient, type StorageBackendMode } from '@agami/storage';
-import type { WordEntry } from '../curriculum/wordList';
+import type { RoundLength } from '../curriculum/spellingEngine';
+import type { DifficultyTier, WordEntry } from '../curriculum/wordList';
 import type { DifficultyFilter } from '../curriculum/wordManager';
 
 export const DB_NAME = 'agami-spelling-bee-db';
@@ -14,6 +15,7 @@ export interface PersistedWordState {
   id: typeof ACTIVE_WORD_LIST_KEY;
   words: WordEntry[];
   difficultyFilter: DifficultyFilter;
+  enabledTiers?: DifficultyTier[];
   updatedAt: string;
 }
 
@@ -21,6 +23,7 @@ export interface PersistedAppSettings {
   id: typeof APP_SETTINGS_KEY;
   speech: SpeechSettings;
   muted: boolean;
+  roundLength?: RoundLength;
   updatedAt: string;
 }
 
@@ -67,6 +70,9 @@ export class PersistenceStore {
         ? {
             ...this.memoryWordState,
             words: this.memoryWordState.words.map((w) => ({ ...w })),
+            ...(this.memoryWordState.enabledTiers
+              ? { enabledTiers: [...this.memoryWordState.enabledTiers] }
+              : {}),
           }
         : null;
     }
@@ -84,11 +90,13 @@ export class PersistenceStore {
   public async saveWordState(
     words: readonly WordEntry[],
     difficultyFilter: DifficultyFilter,
+    enabledTiers?: readonly DifficultyTier[],
   ): Promise<boolean> {
     const payload: PersistedWordState = {
       id: ACTIVE_WORD_LIST_KEY,
       words: words.map((w) => ({ ...w })),
       difficultyFilter,
+      ...(enabledTiers !== undefined ? { enabledTiers: [...enabledTiers] } : {}),
       updatedAt: new Date().toISOString(),
     };
     this.memoryWordState = payload;
@@ -116,17 +124,29 @@ export class PersistenceStore {
     if (!record || !record.speech) {
       return null;
     }
+    this.memoryAppSettings = {
+      ...record,
+      speech: { ...record.speech },
+    };
     return record;
   }
 
   public async saveAppSettings(
     speech: SpeechSettings,
     muted: boolean,
+    roundLength?: RoundLength,
   ): Promise<boolean> {
+    const resolvedRoundLength =
+      roundLength !== undefined
+        ? roundLength
+        : this.memoryAppSettings?.roundLength;
     const payload: PersistedAppSettings = {
       id: APP_SETTINGS_KEY,
       speech: { ...speech },
       muted,
+      ...(resolvedRoundLength !== undefined
+        ? { roundLength: resolvedRoundLength }
+        : {}),
       updatedAt: new Date().toISOString(),
     };
     this.memoryAppSettings = payload;

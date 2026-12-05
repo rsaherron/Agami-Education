@@ -1,13 +1,19 @@
 import type { SoundEffects, SpeechService } from '@agami/audio';
-import type {
-  InputOutcome,
-  SpellingEngine,
-  WordResult,
-} from '../curriculum/spellingEngine';
 import {
+  ROUND_LENGTH_OPTIONS,
+  type InputOutcome,
+  type RoundLength,
+  type SpellingEngine,
+  type WordResult,
+} from '../curriculum/spellingEngine';
+import type { DifficultyTier } from '../curriculum/wordList';
+import { ALL_DIFFICULTIES } from '../curriculum/wordManager';
+import {
+  createCompanionBeeSvg,
   createHeaderBeeSvg,
   createHoneycombAccentSvg,
   createVictoryBeeSvg,
+  type BeeMood,
 } from './beeDecorations';
 
 export interface SpellingViewDeps {
@@ -19,9 +25,18 @@ export interface SpellingViewDeps {
   onToggleTeacher?: () => void;
   isTeacherOpen?: () => boolean;
   onMuteChange?: (muted: boolean) => void;
+  onRoundLengthChange?: (length: RoundLength) => void;
+  getEnabledTiers?: () => DifficultyTier[];
+  onToggleTier?: (tier: DifficultyTier) => boolean;
 }
 
 const STAR_COLORS = ['#ffd166', '#06d6a0', '#38bdf8', '#ff758f', '#a78bfa'];
+
+const TIER_LABELS: Record<DifficultyTier, string> = {
+  easy: 'Easy',
+  medium: 'Medium',
+  hard: 'Hard',
+};
 
 function createSvgStar(color: string, size: number): SVGSVGElement {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -64,18 +79,35 @@ export class SpellingView {
   private readonly onToggleTeacher?: () => void;
   private readonly isTeacherOpen?: () => boolean;
   private readonly onMuteChange?: (muted: boolean) => void;
+  private readonly onRoundLengthChange?: (length: RoundLength) => void;
+  private readonly getEnabledTiers?: () => DifficultyTier[];
+  private readonly onToggleTier?: (tier: DifficultyTier) => boolean;
 
   private readonly progressEl: HTMLDivElement;
+  private readonly roundSelect: HTMLSelectElement;
   private readonly muteBtn: HTMLButtonElement;
+  private readonly quickBarEl: HTMLDivElement;
   private readonly cardEl: HTMLElement;
   private readonly honeycombLayer: HTMLDivElement;
   private readonly celebrationLayer: HTMLDivElement;
 
   private tileButtons = new Map<string, HTMLButtonElement>();
+  private beeBtnEl: HTMLButtonElement | null = null;
+  private hearWordBtn: HTMLButtonElement | null = null;
+  private beeMood: BeeMood = 'idle';
+  private beeMoodTimer: number | null = null;
+  private isSpeaking = false;
   private autoAdvanceTimer: number | null = null;
+  private pendingAutoSpeak = false;
+  private awaitingFirstGesture = false;
+  private initialAutoSpeakSucceeded = false;
+  private initialVoiceUnsub: (() => void) | null = null;
+  private initialSpeakTimer: number | null = null;
+  private firstGestureAttached = false;
   private feedbackMessage = '';
   private feedbackKind: 'error' | 'success' | '' = '';
   private readonly boundKeyDown: (event: KeyboardEvent) => void;
+  private readonly boundFirstGesture: (event: Event) => void;
 
   constructor(deps: SpellingViewDeps) {
     this.engine = deps.engine;
@@ -85,6 +117,9 @@ export class SpellingView {
     this.onToggleTeacher = deps.onToggleTeacher;
     this.isTeacherOpen = deps.isTeacherOpen;
     this.onMuteChange = deps.onMuteChange;
+    this.onRoundLengthChange = deps.onRoundLengthChange;
+    this.getEnabledTiers = deps.getEnabledTiers;
+    this.onToggleTier = deps.onToggleTier;
 
     const shell = document.createElement('div');
     shell.className = 'sq-shell';
@@ -105,22 +140,54 @@ export class SpellingView {
     this.progressEl = document.createElement('div');
     this.progressEl.className = 'sq-progress-pill';
 
+    this.roundSelect = document.createElement('select');
+    this.roundSelect.className = 'sq-round-select';
+    this.roundSelect.setAttribute('aria-label', 'Words per round');
+    this.roundSelect.title = 'Words per round';
+    for (const option of ROUND_LENGTH_OPTIONS) {
+      const optEl = document.createElement('option');
+      optEl.value = String(option);
+      optEl.textContent = option === 'all' ? 'All words' : `${option} words`;
+      this.roundSelect.appendChild(optEl);
+    }
+    this.roundSelect.value = String(this.engine.getRoundLength());
+    this.roundSelect.addEventListener('change', () => {
+      const raw = this.roundSelect.value;
+      const nextLength: RoundLength =
+        raw === 'all' ? 'all' : (Number(raw) as RoundLength);
+      this.roundSelect.blur();
+      if (this.onRoundLengthChange) {
+        this.onRoundLengthChange(nextLength);
+      } else {
+        this.speech.cancel();
+        this.engine.setRoundLength(nextLength);
+        this.refreshFromEngine();
+      }
+    });
+
     this.muteBtn = document.createElement('button');
     this.muteBtn.type = 'button';
-    this.muteBtn.className = 'sq-icon-btn';
-    this.muteBtn.setAttribute('aria-label', 'Toggle sound');
-    this.muteBtn.textContent = this.sfx.isMuted() ? '🔇' : '🔊';
+    this.muteBtn.className = 'sq-icon-btn sq-mute-btn';
+    this.syncMuteButton(this.sfx.isMuted());
     this.muteBtn.addEventListener('click', () => {
+      this.cancelInitialAutoSpeakWait();
       const muted = this.sfx.toggleMute();
       this.speech.setMuted(muted);
-      this.muteBtn.textContent = muted ? '🔇' : '🔊';
+      this.syncMuteButton(muted);
+      if (muted) {
+        this.clearFirstGestureWait();
+        this.isSpeaking = false;
+        if (this.beeMood === 'listening') {
+          this.setBeeMood('idle');
+        }
+      }
       this.onMuteChange?.(muted);
       this.muteBtn.blur();
     });
 
     const teacherBtn = document.createElement('button');
     teacherBtn.type = 'button';
-    teacherBtn.className = 'sq-icon-btn';
+    teacherBtn.className = 'sq-icon-btn sq-teacher-btn';
     teacherBtn.setAttribute('aria-label', 'Open Teacher Studio');
     teacherBtn.textContent = '⚙️';
     teacherBtn.addEventListener('click', () => {
@@ -128,8 +195,12 @@ export class SpellingView {
       teacherBtn.blur();
     });
 
-    headerRight.append(this.progressEl, this.muteBtn, teacherBtn);
+    headerRight.append(this.progressEl, this.roundSelect, this.muteBtn, teacherBtn);
     header.append(title, headerRight);
+
+    // Quick-Switch Difficulty Bar
+    this.quickBarEl = document.createElement('div');
+    this.quickBarEl.className = 'sq-quick-bar';
 
     // Main Card
     this.cardEl = document.createElement('main');
@@ -153,33 +224,99 @@ export class SpellingView {
     footer.textContent =
       'Type or tap letters  •  Space: Hear Word  •  Shift+Space: Hear Sentence  •  ~ Teacher';
 
-    shell.append(header, this.cardEl, footer);
+    shell.append(header, this.quickBarEl, this.cardEl, footer);
     deps.root.replaceChildren(shell);
 
     this.boundKeyDown = (event: KeyboardEvent) => this.handleKeyDown(event);
+    this.boundFirstGesture = (event: Event) => this.handleFirstGesture(event);
     window.addEventListener('keydown', this.boundKeyDown);
 
+    this.renderQuickBar();
     this.renderState();
+    this.scheduleInitialAutoSpeak();
   }
 
   public refreshFromEngine(): void {
     this.cancelAutoAdvance();
+    this.cancelInitialAutoSpeakWait();
+    this.clearFirstGestureWait();
+    this.clearBeeMoodTimer();
+    this.isSpeaking = false;
+    this.beeMood = 'idle';
     this.celebrationLayer.replaceChildren();
     this.feedbackMessage = '';
     this.feedbackKind = '';
+    this.renderQuickBar();
     this.renderState();
+    if (this.isTeacherOpen?.()) {
+      this.pendingAutoSpeak = true;
+    } else {
+      this.autoSpeakCurrentWord();
+    }
+  }
+
+  public onTeacherClosed(): void {
+    if (this.pendingAutoSpeak) {
+      this.pendingAutoSpeak = false;
+      this.autoSpeakCurrentWord();
+    }
   }
 
   public destroy(): void {
     this.cancelAutoAdvance();
+    this.clearBeeMoodTimer();
+    this.cancelInitialAutoSpeakWait();
+    this.removeFirstGestureListeners();
     window.removeEventListener('keydown', this.boundKeyDown);
+  }
+
+  private renderQuickBar(): void {
+    const enabledTiers =
+      this.getEnabledTiers?.() ?? this.engine.getAllowedTiers();
+    this.quickBarEl.replaceChildren();
+
+    const label = document.createElement('span');
+    label.className = 'sq-quick-label';
+    label.textContent = 'Levels';
+
+    const group = document.createElement('div');
+    group.className = 'sq-quick-group';
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', 'Difficulty levels');
+
+    for (const tier of ALL_DIFFICULTIES) {
+      const active = enabledTiers.includes(tier);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `sq-tier-pill is-${tier}${active ? ' is-active' : ''}`;
+      btn.textContent = TIER_LABELS[tier];
+      btn.setAttribute('aria-pressed', String(active));
+      btn.title = active
+        ? `Hide ${TIER_LABELS[tier]} words`
+        : `Include ${TIER_LABELS[tier]} words`;
+      btn.addEventListener('click', () => {
+        if (this.onToggleTier) {
+          const ok = this.onToggleTier(tier);
+          if (!ok) {
+            this.shakeElement(btn);
+          }
+        }
+        btn.blur();
+      });
+      group.appendChild(btn);
+    }
+
+    this.quickBarEl.append(label, group);
   }
 
   private renderState(animateLastSlot = false): void {
     const snap = this.engine.getSnapshot();
     this.progressEl.textContent = `Word ${Math.min(snap.completedWords + 1, snap.totalWords)} / ${snap.totalWords}  •  Score: ${snap.score}`;
+    this.roundSelect.value = String(snap.roundLength);
 
     this.tileButtons.clear();
+    this.beeBtnEl = null;
+    this.hearWordBtn = null;
     this.cardEl.classList.toggle('is-word-complete', snap.isWordComplete && !snap.isRoundComplete);
     this.cardEl.classList.toggle('is-word-failed', snap.isWordFailed && !snap.isRoundComplete);
     this.cardEl.classList.toggle('is-round-complete', snap.isRoundComplete);
@@ -190,6 +327,7 @@ export class SpellingView {
         snap.totalMistakes,
         snap.totalWords,
         snap.roundResults,
+        snap.allowedTiers,
       );
       this.onStateChange();
       return;
@@ -230,25 +368,51 @@ export class SpellingView {
     tierBadge.textContent = snap.currentEntry.difficulty;
     fragment.appendChild(tierBadge);
 
+    // Companion Bee Mascot + Word Emoji Stage
+    const mascotStage = document.createElement('div');
+    mascotStage.className = 'sq-mascot-stage';
+
+    const beeBtn = document.createElement('button');
+    beeBtn.type = 'button';
+    beeBtn.className = 'sq-bee-btn';
+    beeBtn.setAttribute('aria-label', 'Hear word');
+    beeBtn.title = 'Tap bee to hear the word';
+    beeBtn.appendChild(createCompanionBeeSvg(this.beeMood));
+    beeBtn.addEventListener('click', () => {
+      this.speakCurrentWord(true);
+      beeBtn.blur();
+    });
+    this.beeBtnEl = beeBtn;
+
     const visual = document.createElement('div');
     visual.className = 'sq-visual';
     visual.textContent = snap.currentEntry.emoji;
-    fragment.appendChild(visual);
 
-    const hint = document.createElement('p');
-    hint.className = 'sq-hint';
-    hint.textContent = snap.currentEntry.hint;
-    fragment.appendChild(hint);
+    mascotStage.append(beeBtn, visual);
+    fragment.appendChild(mascotStage);
+
+    const hintText = snap.currentEntry.hint.trim();
+    if (hintText) {
+      const hint = document.createElement('p');
+      hint.className = 'sq-hint';
+      hint.textContent = hintText;
+      fragment.appendChild(hint);
+    }
 
     const audioRow = document.createElement('div');
     audioRow.className = 'sq-audio-row';
 
     const hearWordBtn = this.makePillButton('🔊', 'Hear Word', () => {
-      this.speech.speakWord(snap.currentEntry.word);
+      this.speakCurrentWord(true);
     });
+    hearWordBtn.classList.add('sq-hear-word-btn');
+    this.hearWordBtn = hearWordBtn;
+    this.syncHearWordAttention();
+
     const hearSentenceBtn = this.makePillButton('📖', 'Hear Sentence', () => {
-      this.speakCurrentSentenceOrWord();
+      this.speakCurrentSentenceOrWord(true);
     });
+    hearSentenceBtn.classList.add('sq-hear-sentence-btn');
     audioRow.append(hearWordBtn, hearSentenceBtn);
     fragment.appendChild(audioRow);
 
@@ -353,6 +517,7 @@ export class SpellingView {
     mistakes: number,
     totalWords: number,
     roundResults: readonly WordResult[],
+    allowedTiers: readonly DifficultyTier[],
   ): void {
     const perfectWords = roundResults.filter((r) => !r.skipped && r.mistakes === 0);
     const missedWords = roundResults
@@ -392,6 +557,31 @@ export class SpellingView {
     titleWrap.append(title, subtitle);
     hero.append(createTrophySvg(), titleWrap, createVictoryBeeSvg());
     victory.appendChild(hero);
+
+    // 1b. Categories Allowed note
+    const categoriesBar = document.createElement('div');
+    categoriesBar.className = 'sq-report-categories';
+    const categoriesLabel = document.createElement('span');
+    categoriesLabel.className = 'sq-report-categories-label';
+    categoriesLabel.textContent = 'Categories Allowed:';
+    categoriesBar.appendChild(categoriesLabel);
+
+    const tiersToShow =
+      allowedTiers.length > 0 ? allowedTiers : ALL_DIFFICULTIES;
+    for (const tier of tiersToShow) {
+      const pill = document.createElement('span');
+      pill.className = 'sq-report-tier-pill';
+      pill.dataset.tier = tier;
+      pill.textContent = TIER_LABELS[tier];
+      categoriesBar.appendChild(pill);
+    }
+    if (tiersToShow.length === ALL_DIFFICULTIES.length) {
+      const allNote = document.createElement('span');
+      allNote.className = 'sq-report-categories-note';
+      allNote.textContent = '(All Levels)';
+      categoriesBar.appendChild(allNote);
+    }
+    victory.appendChild(categoriesBar);
 
     // 2. KPI summary grid
     const kpis = document.createElement('div');
@@ -540,11 +730,15 @@ export class SpellingView {
     playBtn.textContent = 'Play Again';
     playBtn.addEventListener('click', () => {
       this.speech.cancel();
+      this.isSpeaking = false;
+      this.clearBeeMoodTimer();
+      this.beeMood = 'idle';
       this.celebrationLayer.replaceChildren();
       this.engine.reset();
       this.feedbackMessage = '';
       this.feedbackKind = '';
       this.renderState();
+      this.autoSpeakCurrentWord();
     });
 
     victory.appendChild(playBtn);
@@ -592,16 +786,280 @@ export class SpellingView {
     return btn;
   }
 
-  private speakCurrentSentenceOrWord(): void {
+  private syncMuteButton(muted: boolean): void {
+    this.muteBtn.textContent = muted ? '🔇' : '🔊';
+    this.muteBtn.setAttribute(
+      'aria-label',
+      muted ? 'Unmute auto-play and sound effects' : 'Mute auto-play and sound effects',
+    );
+    this.muteBtn.title = muted
+      ? 'Auto-play & SFX muted (speaker buttons still play)'
+      : 'Mute auto-play & sound effects';
+  }
+
+  private scheduleInitialAutoSpeak(): void {
+    if (!this.speech.isSupported() || this.speech.isMuted()) {
+      return;
+    }
+    if (this.isTeacherOpen?.()) {
+      this.pendingAutoSpeak = true;
+      return;
+    }
+    if (this.speech.getAvailableVoices().length > 0) {
+      this.autoSpeakCurrentWord(true);
+      return;
+    }
+
+    let fired = false;
+    const trigger = (): void => {
+      if (fired) {
+        return;
+      }
+      fired = true;
+      this.cancelInitialAutoSpeakWait();
+      this.autoSpeakCurrentWord(true);
+    };
+
+    this.initialVoiceUnsub = this.speech.onVoicesChanged(() => {
+      if (this.speech.getAvailableVoices().length > 0) {
+        trigger();
+      }
+    });
+    this.initialSpeakTimer = window.setTimeout(() => {
+      trigger();
+    }, 250);
+  }
+
+  private cancelInitialAutoSpeakWait(): void {
+    if (this.initialVoiceUnsub) {
+      this.initialVoiceUnsub();
+      this.initialVoiceUnsub = null;
+    }
+    if (this.initialSpeakTimer !== null) {
+      window.clearTimeout(this.initialSpeakTimer);
+      this.initialSpeakTimer = null;
+    }
+  }
+
+  private armFirstGestureFallback(): void {
+    if (this.initialAutoSpeakSucceeded || this.speech.isMuted() || !this.speech.isSupported()) {
+      return;
+    }
+    this.awaitingFirstGesture = true;
+    if (!this.firstGestureAttached) {
+      this.firstGestureAttached = true;
+      window.addEventListener('pointerdown', this.boundFirstGesture, true);
+      window.addEventListener('keydown', this.boundFirstGesture, true);
+    }
+    this.syncHearWordAttention();
+  }
+
+  private clearFirstGestureWait(): void {
+    this.awaitingFirstGesture = false;
+    this.removeFirstGestureListeners();
+    this.syncHearWordAttention();
+  }
+
+  private removeFirstGestureListeners(): void {
+    if (this.firstGestureAttached) {
+      this.firstGestureAttached = false;
+      window.removeEventListener('pointerdown', this.boundFirstGesture, true);
+      window.removeEventListener('keydown', this.boundFirstGesture, true);
+    }
+  }
+
+  private handleFirstGesture(event: Event): void {
+    if (!this.awaitingFirstGesture) {
+      this.removeFirstGestureListeners();
+      return;
+    }
+    if (event instanceof KeyboardEvent) {
+      if (event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+      if (
+        event.key === 'Shift' ||
+        event.key === 'Control' ||
+        event.key === 'Alt' ||
+        event.key === 'Meta'
+      ) {
+        return;
+      }
+      this.clearFirstGestureWait();
+      if (
+        event.key === ' ' ||
+        event.key === '`' ||
+        event.key === '~' ||
+        this.isTeacherOpen?.()
+      ) {
+        return;
+      }
+      this.autoSpeakCurrentWord();
+      return;
+    }
+
+    const target = event.target instanceof Element ? event.target : null;
+    if (
+      target?.closest(
+        '.sq-mute-btn, .sq-teacher-btn, .sq-hear-word-btn, .sq-hear-sentence-btn, .sq-bee-btn, .sq-tier-pill, .sq-round-select, #teacher-overlay-backdrop',
+      )
+    ) {
+      this.clearFirstGestureWait();
+      return;
+    }
+    this.clearFirstGestureWait();
+    if (!this.isTeacherOpen?.()) {
+      this.autoSpeakCurrentWord();
+    }
+  }
+
+  private shouldPulseHearWord(): boolean {
+    const snap = this.engine.getSnapshot();
+    return (
+      this.awaitingFirstGesture &&
+      !this.speech.isMuted() &&
+      this.speech.isSupported() &&
+      snap.completedWords === 0 &&
+      snap.wordIndex === 0 &&
+      !snap.isRoundComplete &&
+      !snap.isWordComplete &&
+      !snap.isWordFailed
+    );
+  }
+
+  private syncHearWordAttention(): void {
+    if (!this.hearWordBtn) {
+      return;
+    }
+    this.hearWordBtn.classList.toggle('is-attention', this.shouldPulseHearWord());
+  }
+
+  private makeSpeechCallbacks(isInitial = false): {
+    onStart: () => void;
+    onEnd: () => void;
+    onError: () => void;
+  } {
+    return {
+      onStart: () => {
+        this.initialAutoSpeakSucceeded = true;
+        this.clearFirstGestureWait();
+        this.isSpeaking = true;
+        const snap = this.engine.getSnapshot();
+        if (!snap.isRoundComplete && !snap.isWordComplete && !snap.isWordFailed) {
+          this.setBeeMood('listening');
+        }
+      },
+      onEnd: () => {
+        this.isSpeaking = false;
+        if (this.beeMood === 'listening') {
+          this.setBeeMood('idle');
+        }
+      },
+      onError: () => {
+        this.isSpeaking = false;
+        if (this.beeMood === 'listening') {
+          this.setBeeMood('idle');
+        }
+        if (
+          isInitial &&
+          !this.initialAutoSpeakSucceeded &&
+          !this.speech.isMuted() &&
+          this.speech.isSupported()
+        ) {
+          this.armFirstGestureFallback();
+        }
+      },
+    };
+  }
+
+  private setBeeMood(mood: BeeMood, revertAfterMs?: number): void {
+    this.clearBeeMoodTimer();
+    const changed = this.beeMood !== mood;
+    this.beeMood = mood;
+    if (this.beeBtnEl && (changed || mood === 'typing' || mood === 'oops')) {
+      this.beeBtnEl.replaceChildren(createCompanionBeeSvg(mood));
+    }
+    if (revertAfterMs && revertAfterMs > 0) {
+      this.scheduleBeeMoodRevert(revertAfterMs);
+    }
+  }
+
+  private scheduleBeeMoodRevert(delayMs: number): void {
+    this.clearBeeMoodTimer();
+    this.beeMoodTimer = window.setTimeout(() => {
+      this.beeMoodTimer = null;
+      const snap = this.engine.getSnapshot();
+      if (snap.isRoundComplete || snap.isWordComplete || snap.isWordFailed) {
+        return;
+      }
+      this.setBeeMood(this.isSpeaking ? 'listening' : 'idle');
+    }, delayMs);
+  }
+
+  private clearBeeMoodTimer(): void {
+    if (this.beeMoodTimer !== null) {
+      window.clearTimeout(this.beeMoodTimer);
+      this.beeMoodTimer = null;
+    }
+  }
+
+  private shakeElement(el: HTMLElement): void {
+    el.classList.remove('is-shake');
+    void el.offsetWidth;
+    el.classList.add('is-shake');
+  }
+
+  private autoSpeakCurrentWord(isInitial = false): void {
+    const snap = this.engine.getSnapshot();
+    if (snap.isRoundComplete || snap.isWordComplete || snap.isWordFailed) {
+      return;
+    }
+    if (this.isTeacherOpen?.()) {
+      this.pendingAutoSpeak = true;
+      return;
+    }
+    this.pendingAutoSpeak = false;
+    if (this.speech.isMuted() || !this.speech.isSupported()) {
+      return;
+    }
+    if (isInitial && !this.initialAutoSpeakSucceeded) {
+      this.armFirstGestureFallback();
+    }
+    this.speech.speakWordAndSentence(
+      snap.currentEntry.word,
+      snap.currentEntry.sentence,
+      this.makeSpeechCallbacks(isInitial),
+    );
+  }
+
+  private speakCurrentWord(ignoreMute = false): void {
     const snap = this.engine.getSnapshot();
     if (snap.isRoundComplete) {
       return;
     }
+    this.cancelInitialAutoSpeakWait();
+    this.initialAutoSpeakSucceeded = true;
+    this.clearFirstGestureWait();
+    this.speech.speakWord(snap.currentEntry.word, {
+      ignoreMute,
+      ...this.makeSpeechCallbacks(false),
+    });
+  }
+
+  private speakCurrentSentenceOrWord(ignoreMute = false): void {
+    const snap = this.engine.getSnapshot();
+    if (snap.isRoundComplete) {
+      return;
+    }
+    this.cancelInitialAutoSpeakWait();
+    this.initialAutoSpeakSucceeded = true;
+    this.clearFirstGestureWait();
     const { word, sentence } = snap.currentEntry;
+    const opts = { ignoreMute, ...this.makeSpeechCallbacks(false) };
     if (sentence && sentence.trim()) {
-      this.speech.speakSentence(sentence);
+      this.speech.speakSentence(sentence, opts);
     } else {
-      this.speech.speakWord(word);
+      this.speech.speakWord(word, opts);
     }
   }
 
@@ -629,10 +1087,14 @@ export class SpellingView {
     if (snap.isRoundComplete) {
       if (event.key === 'Enter') {
         this.speech.cancel();
+        this.isSpeaking = false;
+        this.clearBeeMoodTimer();
+        this.beeMood = 'idle';
         this.engine.reset();
         this.feedbackMessage = '';
         this.feedbackKind = '';
         this.renderState();
+        this.autoSpeakCurrentWord();
       }
       return;
     }
@@ -647,9 +1109,9 @@ export class SpellingView {
     if (event.key === ' ') {
       event.preventDefault();
       if (event.shiftKey) {
-        this.speakCurrentSentenceOrWord();
+        this.speakCurrentSentenceOrWord(true);
       } else {
-        this.speech.speakWord(snap.currentEntry.word);
+        this.speakCurrentWord(true);
       }
       return;
     }
@@ -688,15 +1150,14 @@ export class SpellingView {
         feedbackEl.textContent = this.feedbackMessage;
       }
       this.updateStrikeIndicator(snap.consecutiveMistakes, snap.maxStrikes, false);
+      this.setBeeMood('oops', 650);
       this.cardEl.classList.remove('is-mistake');
       void this.cardEl.offsetWidth;
       this.cardEl.classList.add('is-mistake');
       if (clickedTileId) {
         const btn = this.tileButtons.get(clickedTileId);
         if (btn) {
-          btn.classList.remove('is-shake');
-          void btn.offsetWidth;
-          btn.classList.add('is-shake');
+          this.shakeElement(btn);
         }
       }
       this.onStateChange();
@@ -704,6 +1165,10 @@ export class SpellingView {
     }
 
     if (outcome === 'word-failed') {
+      this.speech.cancel();
+      this.isSpeaking = false;
+      this.clearBeeMoodTimer();
+      this.beeMood = 'oops';
       this.sfx.playWrongLetter();
       this.feedbackMessage = "3 strikes! We'll try this word again later 🐝";
       this.feedbackKind = 'error';
@@ -724,7 +1189,9 @@ export class SpellingView {
       this.sfx.playCorrectLetter(slotIndex);
       this.feedbackMessage = '';
       this.feedbackKind = '';
+      this.beeMood = 'typing';
       this.renderState(true);
+      this.scheduleBeeMoodRevert(450);
       this.spawnCelebrationBurstAtSlot(slotIndex, 7);
       return;
     }
@@ -732,6 +1199,10 @@ export class SpellingView {
     if (outcome === 'word-complete') {
       const snap = this.engine.getSnapshot();
       const slotIndex = snap.typedLetters.length - 1;
+      this.speech.cancel();
+      this.isSpeaking = false;
+      this.clearBeeMoodTimer();
+      this.beeMood = 'happy';
       this.sfx.playWordComplete();
       this.feedbackMessage = 'Great job! ✨';
       this.feedbackKind = 'success';
@@ -815,15 +1286,24 @@ export class SpellingView {
 
   private advanceToNextWord(): void {
     this.cancelAutoAdvance();
+    this.cancelInitialAutoSpeakWait();
+    this.clearFirstGestureWait();
     this.speech.cancel();
+    this.isSpeaking = false;
+    this.clearBeeMoodTimer();
+    this.beeMood = 'idle';
     this.celebrationLayer.replaceChildren();
     this.engine.advanceToNextWord();
     this.feedbackMessage = '';
     this.feedbackKind = '';
-    if (this.engine.getSnapshot().isRoundComplete) {
+    const isRoundComplete = this.engine.getSnapshot().isRoundComplete;
+    if (isRoundComplete) {
       this.sfx.playRoundComplete();
     }
     this.renderState();
+    if (!isRoundComplete) {
+      this.autoSpeakCurrentWord();
+    }
   }
 
   private cancelAutoAdvance(): void {

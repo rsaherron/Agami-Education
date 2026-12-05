@@ -224,7 +224,33 @@ function resolveNpmCliJs() {
   return null;
 }
 
-function runBuildAndPackage(appName, workspaceName) {
+function getExactGitTag() {
+  try {
+    return execFileSync('git', ['describe', '--tags', '--exact-match'], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return '';
+  }
+}
+
+function normalizeVersionTag(rawVersion) {
+  const trimmed = (rawVersion || '').trim();
+  if (!trimmed) {
+    return '';
+  }
+  const withPrefix = /^\d/.test(trimmed) ? `v${trimmed}` : trimmed;
+  return withPrefix.replace(/[^a-zA-Z0-9._-]/g, '-');
+}
+
+function normalizeUserVersion(rawVersion) {
+  const trimmed = (rawVersion || '').trim();
+  return trimmed.replace(/^v(?=\d)/i, '');
+}
+
+function runBuildAndPackage(appName, workspaceName, explicitVersion = '') {
   const childEnv = createChildEnv();
   const npmCliJs = resolveNpmCliJs();
 
@@ -248,11 +274,15 @@ function runBuildAndPackage(appName, workspaceName) {
   }
 
   console.log(`\nPackaging & verifying itch.io archive for "${appName}"...`);
-  execFileSync(
-    process.execPath,
-    [path.join(repoRoot, 'scripts', 'package-itch.mjs'), appName],
-    { cwd: repoRoot, stdio: 'inherit', env: childEnv },
-  );
+  const packageArgs = [path.join(repoRoot, 'scripts', 'package-itch.mjs'), appName];
+  if (explicitVersion) {
+    packageArgs.push('--version', explicitVersion);
+  }
+  execFileSync(process.execPath, packageArgs, {
+    cwd: repoRoot,
+    stdio: 'inherit',
+    env: childEnv,
+  });
 }
 
 function formatCommandForDisplay(executable, args) {
@@ -310,7 +340,16 @@ function main() {
     itchConfig.channel ||
     ''
   ).trim();
-  const version = (args.version || appPkg.version || '').trim();
+  const gitTag = getExactGitTag();
+  const rawVersion = (
+    args.version ||
+    process.env.RELEASE_VERSION ||
+    gitTag ||
+    appPkg.version ||
+    ''
+  ).trim();
+  const versionTag = normalizeVersionTag(rawVersion);
+  const version = normalizeUserVersion(rawVersion);
 
   if (itchUser) validateIdentifier(itchUser, 'itchUser');
   if (itchProject) validateIdentifier(itchProject, 'itchProject');
@@ -358,11 +397,21 @@ function main() {
 
   if (!args.skipBuild) {
     const workspaceName = appPkg.name || path.posix.join('apps', appName);
-    runBuildAndPackage(appName, workspaceName);
+    runBuildAndPackage(appName, workspaceName, args.version || '');
   }
 
-  const zipRelPath = path.posix.join('release', `${appName}-itch.zip`);
-  const zipFullPath = path.join(releaseDir, `${appName}-itch.zip`);
+  const versionedFilename = versionTag
+    ? `${appName}-${versionTag}-itch.zip`
+    : `${appName}-itch.zip`;
+  const legacyFilename = `${appName}-itch.zip`;
+  const versionedFullPath = path.join(releaseDir, versionedFilename);
+  const legacyFullPath = path.join(releaseDir, legacyFilename);
+  const useLegacyFallback =
+    args.skipBuild && !fs.existsSync(versionedFullPath) && fs.existsSync(legacyFullPath);
+
+  const zipFilename = useLegacyFallback ? legacyFilename : versionedFilename;
+  const zipRelPath = path.posix.join('release', zipFilename);
+  const zipFullPath = useLegacyFallback ? legacyFullPath : versionedFullPath;
   const zipExists = fs.existsSync(zipFullPath);
   const zipSizeKb = zipExists
     ? `${(fs.statSync(zipFullPath).size / 1024).toFixed(1)} KB`

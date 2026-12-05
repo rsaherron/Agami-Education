@@ -13,6 +13,7 @@ export interface UtteranceLike {
   pitch: number;
   volume: number;
   voice: VoiceLike | null;
+  onstart?: ((event: unknown) => void) | null;
   onend: ((event: unknown) => void) | null;
   onerror: ((event: unknown) => void) | null;
 }
@@ -36,12 +37,33 @@ export interface SpeechSettings {
   voiceURI: string | null;
 }
 
+export interface SpeakOptions {
+  /**
+   * When true, plays speech even if the service is currently muted
+   * (e.g. when the user explicitly clicks a speaker button).
+   */
+  ignoreMute?: boolean;
+  /** Called when playback starts (once per sequence for speakWordAndSentence). */
+  onStart?: () => void;
+  /** Called when playback finishes (after the final utterance in speakWordAndSentence). */
+  onEnd?: () => void;
+  /** Called if utterance playback errors or speechSynthesis.speak throws synchronously. */
+  onError?: (event: unknown) => void;
+}
+
 export const DEFAULT_SPEECH_SETTINGS: Readonly<SpeechSettings> = {
   lang: 'en-US',
-  rate: 0.82,
-  pitch: 1.08,
+  rate: 0.9,
+  pitch: 1.04,
   volume: 1.0,
   voiceURI: null,
+};
+
+export const UK_AU_FEMALE_SPEECH_DEFAULTS: Readonly<
+  Pick<SpeechSettings, 'rate' | 'pitch'>
+> = {
+  rate: 0.96,
+  pitch: 0.92,
 };
 
 export interface SpeechServiceDeps {
@@ -53,9 +75,16 @@ export interface SpeechServiceDeps {
   clearScheduledTimeout?: (id: ReturnType<typeof setTimeout>) => void;
 }
 
+const UK_AU_LANG_RE = /^en-(gb|au)(?:-|$)/;
+const UK_AU_FEMALE_VOICE_RE =
+  /\b(female|libby|sonia|maisie|hazel|susan|kate|martha|serena|stephanie|amy|emma|natasha|karen|catherine|hayley|fiona|moira|olivia|chloe|freya|mia|sophie|charlotte|matilda|nicole|abbi|bella|hollie|annette|carly|elsie|joanne|kim|tina)\b/i;
+const MALE_VOICE_RE =
+  /\b(male|ryan|george|daniel|arthur|oliver|thomas|william|james|gordon|lee|brian|harry|alfie|elliot|ethan|noah|darren|duncan|ken|neil|tim|malcolm|jamie|russell|david|mark|guy|davis|richard)\b/i;
+const NATURAL_VOICE_RE = /(natural|neural|enhanced|premium|wavenet|studio)/i;
 const HIGH_QUALITY_VOICE_RE =
-  /(natural|neural|enhanced|premium|google us english|samantha|ava|allison|susan|aria|jenny|ana|guy|sara|karen|moira|tessa)/i;
-const CHILD_CLARITY_VOICE_RE = /(aria|jenny|ana|samantha|google us english|natural)/i;
+  /(natural|neural|enhanced|premium|wavenet|studio|google uk english female|google us english|samantha|ava|allison|susan|aria|jenny|ana|guy|sara|karen|moira|tessa|libby|sonia|maisie|hazel|kate|martha|serena|stephanie|amy|emma|natasha|catherine|hayley|fiona|olivia|chloe|freya|mia|sophie|charlotte|matilda|nicole)/i;
+const CHILD_CLARITY_VOICE_RE =
+  /(libby|sonia|maisie|natasha|google uk english female|karen|kate|serena|martha|aria|jenny|ana|samantha|google us english|natural)/i;
 const ROBOTIC_VOICE_RE =
   /(espeak|festival|mbrola|compact|novelty|whisper|trinoids|zarvox|boing|bubbles|cellos|bad news|good news|albert|bahh|bells|deranged|hysterical|pipe organ)/i;
 
@@ -74,11 +103,31 @@ function getBaseLang(lang: string): string {
   return dashIdx === -1 ? normalized : normalized.slice(0, dashIdx);
 }
 
+function normalizeVoiceName(name: string): string {
+  return name.replace(/[_-]+/g, ' ').replace(/([a-z])(Neural)\b/g, '$1 $2');
+}
+
+export function isPreferredUkAuFemaleVoice(voice: VoiceLike): boolean {
+  const voiceNorm = normalizeLang(voice.lang);
+  if (!UK_AU_LANG_RE.test(voiceNorm)) {
+    return false;
+  }
+  const normalizedName = normalizeVoiceName(voice.name);
+  if (ROBOTIC_VOICE_RE.test(normalizedName)) {
+    return false;
+  }
+  if (MALE_VOICE_RE.test(normalizedName)) {
+    return false;
+  }
+  return UK_AU_FEMALE_VOICE_RE.test(normalizedName);
+}
+
 export function scoreVoice(voice: VoiceLike, targetLang: string): number {
   const targetNorm = normalizeLang(targetLang);
   const targetBase = getBaseLang(targetLang);
   const voiceNorm = normalizeLang(voice.lang);
   const voiceBase = getBaseLang(voice.lang);
+  const normalizedName = normalizeVoiceName(voice.name);
 
   let score = 0;
 
@@ -90,14 +139,21 @@ export function scoreVoice(voice: VoiceLike, targetLang: string): number {
     score -= 100;
   }
 
-  if (HIGH_QUALITY_VOICE_RE.test(voice.name)) {
-    score += 40;
-  }
-  if (CHILD_CLARITY_VOICE_RE.test(voice.name)) {
-    score += 10;
-  }
-  if (ROBOTIC_VOICE_RE.test(voice.name)) {
-    score -= 80;
+  if (ROBOTIC_VOICE_RE.test(normalizedName)) {
+    score -= 120;
+  } else {
+    if (targetBase === 'en' && isPreferredUkAuFemaleVoice(voice)) {
+      score += 75;
+    }
+    if (HIGH_QUALITY_VOICE_RE.test(normalizedName)) {
+      score += 40;
+    }
+    if (NATURAL_VOICE_RE.test(normalizedName)) {
+      score += 25;
+    }
+    if (CHILD_CLARITY_VOICE_RE.test(normalizedName)) {
+      score += 10;
+    }
   }
 
   if (voice.localService === true) {
@@ -179,6 +235,8 @@ export class SpeechService {
   private readonly clearScheduledTimeout: (id: ReturnType<typeof setTimeout>) => void;
 
   private settings: SpeechSettings;
+  private hasCustomRate: boolean;
+  private hasCustomPitch: boolean;
   private muted = false;
   private voices: VoiceLike[] = [];
   private listeners = new Set<(voices: VoiceLike[]) => void>();
@@ -195,6 +253,8 @@ export class SpeechService {
       deps.scheduleTimeout ?? ((fn, ms) => setTimeout(fn, ms));
     this.clearScheduledTimeout =
       deps.clearScheduledTimeout ?? ((id) => clearTimeout(id));
+    this.hasCustomRate = deps.initialSettings?.rate !== undefined;
+    this.hasCustomPitch = deps.initialSettings?.pitch !== undefined;
     this.settings = sanitizeSettings(deps.initialSettings);
 
     this.handleVoicesChangedBound = () => {
@@ -230,6 +290,12 @@ export class SpeechService {
   }
 
   public updateSettings(partial: Partial<SpeechSettings>): SpeechSettings {
+    if (partial.rate !== undefined) {
+      this.hasCustomRate = true;
+    }
+    if (partial.pitch !== undefined) {
+      this.hasCustomPitch = true;
+    }
     this.settings = sanitizeSettings({
       ...this.settings,
       ...partial,
@@ -280,42 +346,59 @@ export class SpeechService {
     }
   }
 
-  public speakText(text: string): boolean {
+  public speakText(text: string, options?: SpeakOptions): boolean {
     const trimmed = text.trim();
-    if (!trimmed || this.muted || !this.synth) {
+    const ignoreMute = options?.ignoreMute === true;
+    if (!trimmed || (this.muted && !ignoreMute) || !this.synth) {
       return false;
     }
 
     this.cancel();
-    return this.speakUtterance(trimmed, this.settings.rate);
+    const gen = this.speechGeneration;
+    return this.speakUtterance(trimmed, this.settings.rate, gen, {
+      onStart: options?.onStart,
+      onEnd: options?.onEnd,
+      onError: options?.onError,
+    });
   }
 
-  public speakWord(word: string): boolean {
-    return this.speakText(word);
+  public speakWord(word: string, options?: SpeakOptions): boolean {
+    return this.speakText(word, options);
   }
 
-  public speakSentence(sentence: string): boolean {
+  public speakSentence(sentence: string, options?: SpeakOptions): boolean {
     const trimmed = sentence.trim();
-    if (!trimmed || this.muted || !this.synth) {
+    const ignoreMute = options?.ignoreMute === true;
+    if (!trimmed || (this.muted && !ignoreMute) || !this.synth) {
       return false;
     }
 
     this.cancel();
+    const gen = this.speechGeneration;
     const sentenceRate = clamp(this.settings.rate + 0.04, 0.5, 1.4);
-    return this.speakUtterance(trimmed, sentenceRate);
+    return this.speakUtterance(trimmed, sentenceRate, gen, {
+      onStart: options?.onStart,
+      onEnd: options?.onEnd,
+      onError: options?.onError,
+    });
   }
 
-  public speakWordAndSentence(word: string, sentence?: string): boolean {
+  public speakWordAndSentence(
+    word: string,
+    sentence?: string,
+    options?: SpeakOptions,
+  ): boolean {
     const trimmedWord = word.trim();
     const trimmedSentence = sentence?.trim() ?? '';
+    const ignoreMute = options?.ignoreMute === true;
 
     if (!trimmedSentence) {
-      return this.speakWord(trimmedWord);
+      return this.speakWord(trimmedWord, options);
     }
     if (!trimmedWord) {
-      return this.speakSentence(trimmedSentence);
+      return this.speakSentence(trimmedSentence, options);
     }
-    if (this.muted || !this.synth) {
+    if ((this.muted && !ignoreMute) || !this.synth) {
       return false;
     }
 
@@ -323,17 +406,24 @@ export class SpeechService {
     const gen = this.speechGeneration;
     const sentenceRate = clamp(this.settings.rate + 0.04, 0.5, 1.4);
 
-    return this.speakUtterance(trimmedWord, this.settings.rate, () => {
-      if (gen !== this.speechGeneration || this.muted) {
-        return;
-      }
-      this.pendingPauseTimer = this.scheduleTimeout(() => {
-        this.pendingPauseTimer = null;
-        if (gen !== this.speechGeneration || this.muted) {
+    return this.speakUtterance(trimmedWord, this.settings.rate, gen, {
+      onStart: options?.onStart,
+      onError: options?.onError,
+      onEnd: () => {
+        if (gen !== this.speechGeneration || (this.muted && !ignoreMute)) {
           return;
         }
-        this.speakUtterance(trimmedSentence, sentenceRate);
-      }, this.sentencePauseMs);
+        this.pendingPauseTimer = this.scheduleTimeout(() => {
+          this.pendingPauseTimer = null;
+          if (gen !== this.speechGeneration || (this.muted && !ignoreMute)) {
+            return;
+          }
+          this.speakUtterance(trimmedSentence, sentenceRate, gen, {
+            onEnd: options?.onEnd,
+            onError: options?.onError,
+          });
+        }, this.sentencePauseMs);
+      },
     });
   }
 
@@ -369,9 +459,33 @@ export class SpeechService {
       this.voices = [];
     }
 
+    this.applyAutoVoiceDefaults();
+
     const available = this.getAvailableVoices();
     for (const listener of this.listeners) {
       listener(available);
+    }
+  }
+
+  private applyAutoVoiceDefaults(): void {
+    if (this.settings.voiceURI !== null) {
+      return;
+    }
+    const selectedVoice = this.getSelectedVoice();
+    if (!selectedVoice || !isPreferredUkAuFemaleVoice(selectedVoice)) {
+      return;
+    }
+    if (!this.hasCustomRate) {
+      this.settings = sanitizeSettings({
+        ...this.settings,
+        rate: UK_AU_FEMALE_SPEECH_DEFAULTS.rate,
+      });
+    }
+    if (!this.hasCustomPitch) {
+      this.settings = sanitizeSettings({
+        ...this.settings,
+        pitch: UK_AU_FEMALE_SPEECH_DEFAULTS.pitch,
+      });
     }
   }
 
@@ -395,7 +509,12 @@ export class SpeechService {
   private speakUtterance(
     text: string,
     rate: number,
-    onEnd?: () => void,
+    gen: number,
+    hooks?: {
+      onStart?: () => void;
+      onEnd?: () => void;
+      onError?: (event: unknown) => void;
+    },
   ): boolean {
     if (!this.synth) {
       return false;
@@ -408,9 +527,28 @@ export class SpeechService {
       utterance.rate = rate;
       utterance.pitch = this.settings.pitch;
       utterance.volume = this.settings.volume;
-      if (onEnd) {
+      if (hooks?.onStart) {
+        const onStart = hooks.onStart;
+        utterance.onstart = () => {
+          if (gen === this.speechGeneration) {
+            onStart();
+          }
+        };
+      }
+      if (hooks?.onEnd) {
+        const onEnd = hooks.onEnd;
         utterance.onend = () => {
-          onEnd();
+          if (gen === this.speechGeneration) {
+            onEnd();
+          }
+        };
+      }
+      if (hooks?.onError) {
+        const onError = hooks.onError;
+        utterance.onerror = (event: unknown) => {
+          if (gen === this.speechGeneration) {
+            onError(event);
+          }
         };
       }
       if (this.synth.paused && typeof this.synth.resume === 'function') {
@@ -418,7 +556,10 @@ export class SpeechService {
       }
       this.synth.speak(utterance);
       return true;
-    } catch {
+    } catch (error) {
+      if (gen === this.speechGeneration) {
+        hooks?.onError?.(error);
+      }
       return false;
     }
   }

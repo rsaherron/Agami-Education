@@ -1,6 +1,29 @@
-import type { WordEntry } from './wordList';
+import type { DifficultyTier, WordEntry } from './wordList';
 
 export const MAX_CONSECUTIVE_STRIKES = 3;
+
+const CANONICAL_TIERS: readonly DifficultyTier[] = ['easy', 'medium', 'hard'];
+
+function resolveAllowedTiers(
+  words: readonly WordEntry[],
+  explicit?: readonly DifficultyTier[],
+): DifficultyTier[] {
+  const source =
+    explicit && explicit.length > 0 ? explicit : words.map((w) => w.difficulty);
+  const present = new Set<DifficultyTier>(source);
+  return CANONICAL_TIERS.filter((tier) => present.has(tier));
+}
+
+export type RoundLength = 5 | 10 | 20 | 30 | 50 | 'all';
+export const ROUND_LENGTH_OPTIONS: readonly RoundLength[] = [
+  5,
+  10,
+  20,
+  30,
+  50,
+  'all',
+];
+export const DEFAULT_ROUND_LENGTH: RoundLength = 10;
 
 export interface TileOption {
   id: string;
@@ -27,6 +50,9 @@ export interface EngineSnapshot {
   totalWords: number;
   completedWords: number;
   queueLength: number;
+  roundLength: RoundLength;
+  poolSize: number;
+  allowedTiers: DifficultyTier[];
   currentEntry: WordEntry;
   typedLetters: string[];
   tiles: TileOption[];
@@ -52,10 +78,13 @@ interface WordStats {
 const DECOY_POOL = 'abcdefghiklmnoprstuw';
 
 export class SpellingEngine {
-  private words: WordEntry[];
+  private pool: WordEntry[];
+  private words: WordEntry[] = [];
   private queue: WordEntry[] = [];
   private readonly rng: () => number;
   private readonly shuffle: boolean;
+  private roundLength: RoundLength;
+  private allowedTiers: DifficultyTier[];
 
   private wordIndex = 0;
   private typedLetters: string[] = [];
@@ -75,26 +104,48 @@ export class SpellingEngine {
     words: readonly WordEntry[],
     rng: () => number = Math.random,
     shuffle = false,
+    roundLength: RoundLength = 'all',
+    allowedTiers?: readonly DifficultyTier[],
   ) {
     if (words.length === 0) {
       throw new Error('SpellingEngine requires at least one word.');
     }
-    this.words = [...words];
+    this.pool = [...words];
     this.rng = rng;
     this.shuffle = shuffle;
-    if (this.shuffle) {
-      this.shuffleWords();
-    }
-    this.queue = [...this.words];
+    this.roundLength = roundLength;
+    this.allowedTiers = resolveAllowedTiers(words, allowedTiers);
+    this.prepareRoundWords();
     this.loadWord(0);
   }
 
-  public setWords(words: readonly WordEntry[]): void {
+  public setWords(
+    words: readonly WordEntry[],
+    allowedTiers?: readonly DifficultyTier[],
+  ): void {
     if (words.length === 0) {
       throw new Error('SpellingEngine requires at least one word.');
     }
-    this.words = [...words];
+    this.pool = [...words];
+    this.allowedTiers = resolveAllowedTiers(words, allowedTiers);
     this.reset();
+  }
+
+  public getAllowedTiers(): DifficultyTier[] {
+    return [...this.allowedTiers];
+  }
+
+  public getRoundLength(): RoundLength {
+    return this.roundLength;
+  }
+
+  public setRoundLength(length: RoundLength): void {
+    this.roundLength = length;
+    this.reset();
+  }
+
+  public getPoolSize(): number {
+    return this.pool.length;
   }
 
   public getSnapshot(): EngineSnapshot {
@@ -103,6 +154,9 @@ export class SpellingEngine {
       totalWords: this.words.length,
       completedWords: this.getCompletedWordsCount(),
       queueLength: this.queue.length,
+      roundLength: this.roundLength,
+      poolSize: this.pool.length,
+      allowedTiers: [...this.allowedTiers],
       currentEntry: this.queue[this.wordIndex],
       typedLetters: [...this.typedLetters],
       tiles: this.tiles.map((t) => ({ ...t })),
@@ -241,17 +295,27 @@ export class SpellingEngine {
     this.isRoundComplete = false;
     this.wordStats.clear();
     this.resultOrder = [];
-    if (this.shuffle) {
-      this.shuffleWords();
-    }
-    this.queue = [...this.words];
+    this.prepareRoundWords();
     this.loadWord(0);
   }
 
-  private shuffleWords(): void {
-    for (let i = this.words.length - 1; i > 0; i -= 1) {
+  private prepareRoundWords(): void {
+    const ordered = [...this.pool];
+    if (this.shuffle) {
+      this.shuffleWords(ordered);
+    }
+    const limit =
+      this.roundLength === 'all'
+        ? ordered.length
+        : Math.min(this.roundLength, ordered.length);
+    this.words = ordered.slice(0, limit);
+    this.queue = [...this.words];
+  }
+
+  private shuffleWords(list: WordEntry[]): void {
+    for (let i = list.length - 1; i > 0; i -= 1) {
       const j = Math.floor(this.rng() * (i + 1));
-      [this.words[i], this.words[j]] = [this.words[j], this.words[i]];
+      [list[i], list[j]] = [list[j], list[i]];
     }
   }
 

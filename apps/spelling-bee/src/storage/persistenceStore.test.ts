@@ -186,4 +186,85 @@ describe('PersistenceStore', () => {
     expect(WORD_LISTS_STORE).toBe('wordLists');
     expect(SETTINGS_STORE).toBe('settings');
   });
+
+  it('persists and reloads roundLength across IndexedDB and memory fallback while keeping 2-arg saves backwards compatible', async () => {
+    const { factory: fakeIdb } = createFakeIndexedDB();
+    const store = new PersistenceStore({ indexedDB: fakeIdb });
+    expect(await store.init()).toBe('indexeddb');
+
+    // Legacy 2-argument save omits roundLength cleanly
+    expect(await store.saveAppSettings(DEFAULT_SPEECH_SETTINGS, false)).toBe(true);
+    let loaded = await store.loadAppSettings();
+    expect(loaded?.roundLength).toBeUndefined();
+
+    // Save with numeric roundLength and reload from a new PersistenceStore instance
+    expect(await store.saveAppSettings(DEFAULT_SPEECH_SETTINGS, false, 20)).toBe(true);
+    store.close();
+
+    const reloaded = new PersistenceStore({ indexedDB: fakeIdb });
+    expect(await reloaded.init()).toBe('indexeddb');
+    loaded = await reloaded.loadAppSettings();
+    expect(loaded?.roundLength).toBe(20);
+
+    // Subsequent 2-argument save preserves previously loaded roundLength
+    expect(await reloaded.saveAppSettings(DEFAULT_SPEECH_SETTINGS, true)).toBe(true);
+    loaded = await reloaded.loadAppSettings();
+    expect(loaded?.muted).toBe(true);
+    expect(loaded?.roundLength).toBe(20);
+
+    // Updating to 'all' persists cleanly
+    expect(await reloaded.saveAppSettings(DEFAULT_SPEECH_SETTINGS, true, 'all')).toBe(true);
+    reloaded.close();
+
+    const reloadedAll = new PersistenceStore({ indexedDB: fakeIdb });
+    expect(await reloadedAll.init()).toBe('indexeddb');
+    loaded = await reloadedAll.loadAppSettings();
+    expect(loaded?.roundLength).toBe('all');
+
+    // Memory fallback mode also retains roundLength
+    const memStore = new PersistenceStore({ indexedDB: null });
+    expect(await memStore.init()).toBe('memory-fallback');
+    expect(await memStore.saveAppSettings(DEFAULT_SPEECH_SETTINGS, false, 5)).toBe(false);
+    expect((await memStore.loadAppSettings())?.roundLength).toBe(5);
+  });
+
+  it('persists and reloads enabledTiers in word state while keeping 2-arg saves backwards compatible', async () => {
+    const { factory: fakeIdb } = createFakeIndexedDB();
+    const store = new PersistenceStore({ indexedDB: fakeIdb });
+    expect(await store.init()).toBe('indexeddb');
+
+    const sampleWords = STARTER_WORDS.slice(0, 4);
+
+    // 2-arg save omits enabledTiers cleanly
+    expect(await store.saveWordState(sampleWords, 'easy')).toBe(true);
+    let loaded = await store.loadWordState();
+    expect(loaded?.difficultyFilter).toBe('easy');
+    expect(loaded?.enabledTiers).toBeUndefined();
+
+    // 3-arg save persists enabledTiers across IndexedDB reload
+    expect(
+      await store.saveWordState(sampleWords, 'all', ['easy', 'medium']),
+    ).toBe(true);
+    store.close();
+
+    const reloaded = new PersistenceStore({ indexedDB: fakeIdb });
+    expect(await reloaded.init()).toBe('indexeddb');
+    loaded = await reloaded.loadWordState();
+    expect(loaded?.difficultyFilter).toBe('all');
+    expect(loaded?.enabledTiers).toEqual(['easy', 'medium']);
+
+    // Memory fallback mode also stores and clones enabledTiers
+    const memStore = new PersistenceStore({ indexedDB: null });
+    expect(await memStore.init()).toBe('memory-fallback');
+    expect(
+      await memStore.saveWordState(sampleWords, 'all', ['medium', 'hard']),
+    ).toBe(false);
+    const memLoaded = await memStore.loadWordState();
+    expect(memLoaded?.enabledTiers).toEqual(['medium', 'hard']);
+    memLoaded?.enabledTiers?.push('easy');
+    expect((await memStore.loadWordState())?.enabledTiers).toEqual([
+      'medium',
+      'hard',
+    ]);
+  });
 });

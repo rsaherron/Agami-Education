@@ -1,7 +1,21 @@
 import type { SpeechService } from '@agami/audio';
-import type { SpellingEngine } from '../curriculum/spellingEngine';
+import {
+  ROUND_LENGTH_OPTIONS,
+  type RoundLength,
+  type SpellingEngine,
+} from '../curriculum/spellingEngine';
 import type { DifficultyTier, WordEntry } from '../curriculum/wordList';
-import type { DifficultyFilter, WordManager } from '../curriculum/wordManager';
+import {
+  ALL_DIFFICULTIES,
+  type DifficultyFilter,
+  type WordManager,
+} from '../curriculum/wordManager';
+
+const TIER_LABELS: Record<DifficultyTier, string> = {
+  easy: 'Easy',
+  medium: 'Medium',
+  hard: 'Hard',
+};
 
 export interface TeacherOverlayOptions {
   engine: SpellingEngine;
@@ -9,7 +23,9 @@ export interface TeacherOverlayOptions {
   speech: SpeechService;
   onWordsUpdated: () => void;
   onEngineMutate: () => void;
+  onRoundLengthChange?: (length: RoundLength) => void;
   onSpeechSettingsChange?: () => void;
+  onClose?: () => void;
   isPersistent?: () => boolean;
 }
 
@@ -21,7 +37,9 @@ export class TeacherOverlay {
   private readonly speech: SpeechService;
   private readonly onWordsUpdated: () => void;
   private readonly onEngineMutate: () => void;
+  private readonly onRoundLengthChange?: (length: RoundLength) => void;
   private readonly onSpeechSettingsChange?: () => void;
+  private readonly onClose?: () => void;
 
   private readonly backdrop: HTMLDivElement;
   private readonly root: HTMLDivElement;
@@ -31,6 +49,8 @@ export class TeacherOverlay {
   private readonly debugPanel: HTMLDivElement;
 
   // Words tab elements
+  private readonly levelButtons = new Map<DifficultyTier, HTMLButtonElement>();
+  private readonly roundButtons = new Map<RoundLength, HTMLButtonElement>();
   private readonly filterBar: HTMLDivElement;
   private readonly formTitleEl: HTMLDivElement;
   private readonly wordInput: HTMLInputElement;
@@ -41,6 +61,8 @@ export class TeacherOverlay {
   private readonly saveWordBtn: HTMLButtonElement;
   private readonly cancelEditBtn: HTMLButtonElement;
   private readonly statusMsgEl: HTMLDivElement;
+  private readonly searchInput: HTMLInputElement;
+  private readonly searchClearBtn: HTMLButtonElement;
   private readonly enabledCountEl: HTMLSpanElement;
   private readonly toggleAllBtn: HTMLButtonElement;
   private readonly wordListEl: HTMLDivElement;
@@ -50,11 +72,15 @@ export class TeacherOverlay {
   private readonly stateEl: HTMLPreElement;
   private readonly wordSelect: HTMLSelectElement;
   private readonly voiceSelect: HTMLSelectElement;
+  private readonly rateInput: HTMLInputElement;
   private readonly rateValueEl: HTMLSpanElement;
+  private readonly pitchInput: HTMLInputElement;
   private readonly pitchValueEl: HTMLSpanElement;
 
   private visible = false;
   private editingWordId: string | null = null;
+  private listTierFilter: DifficultyFilter = 'all';
+  private searchQuery = '';
 
   constructor(options: TeacherOverlayOptions) {
     this.engine = options.engine;
@@ -62,7 +88,9 @@ export class TeacherOverlay {
     this.speech = options.speech;
     this.onWordsUpdated = options.onWordsUpdated;
     this.onEngineMutate = options.onEngineMutate;
+    this.onRoundLengthChange = options.onRoundLengthChange;
     this.onSpeechSettingsChange = options.onSpeechSettingsChange;
+    this.onClose = options.onClose;
 
     this.backdrop = document.createElement('div');
     this.backdrop.id = 'teacher-overlay-backdrop';
@@ -89,6 +117,13 @@ export class TeacherOverlay {
     window.addEventListener('keydown', (event) => {
       if (this.visible && event.key === 'Escape') {
         event.preventDefault();
+        if (
+          document.activeElement === this.searchInput &&
+          this.searchQuery.length > 0
+        ) {
+          this.clearSearch(true);
+          return;
+        }
         this.setVisible(false);
       }
     });
@@ -130,6 +165,97 @@ export class TeacherOverlay {
     this.wordsPanel = document.createElement('div');
     this.wordsPanel.className = 'to-panel-body';
 
+    // Round Levels multi-select toggle bar
+    const levelsBar = document.createElement('div');
+    levelsBar.className = 'to-round-bar to-levels-bar';
+
+    const levelsLabel = document.createElement('span');
+    levelsLabel.className = 'to-round-label';
+    levelsLabel.textContent = 'Levels:';
+
+    const levelsOptions = document.createElement('div');
+    levelsOptions.className = 'to-levels-options';
+    levelsOptions.setAttribute('role', 'group');
+    levelsOptions.setAttribute('aria-label', 'Round difficulty levels');
+
+    for (const tier of ALL_DIFFICULTIES) {
+      const btn = this.makeButton(
+        TIER_LABELS[tier],
+        () => {
+          const result = this.wordManager.toggleTier(tier);
+          if (!result.ok) {
+            this.shakeElement(btn);
+            this.setStatus(result.error, true);
+            return;
+          }
+          const activeNames = this.wordManager
+            .getEnabledTiers()
+            .map((t) => TIER_LABELS[t])
+            .join(', ');
+          this.setStatus(`Round levels: ${activeNames}.`, false);
+          this.onWordsUpdated();
+          this.syncRoundLevelControls();
+          this.renderWordsSection();
+        },
+        'to-btn to-level-btn',
+      );
+      btn.dataset.tier = tier;
+      btn.setAttribute('aria-label', `Toggle ${TIER_LABELS[tier]} words in round`);
+      this.levelButtons.set(tier, btn);
+      levelsOptions.appendChild(btn);
+    }
+
+    levelsBar.append(levelsLabel, levelsOptions);
+    this.wordsPanel.appendChild(levelsBar);
+
+    // Round Length selector
+    const roundBar = document.createElement('div');
+    roundBar.className = 'to-round-bar';
+
+    const roundLabel = document.createElement('span');
+    roundLabel.className = 'to-round-label';
+    roundLabel.textContent = 'Round:';
+
+    const roundOptions = document.createElement('div');
+    roundOptions.className = 'to-round-options';
+    roundOptions.setAttribute('role', 'group');
+    roundOptions.setAttribute('aria-label', 'Words per round');
+
+    for (const option of ROUND_LENGTH_OPTIONS) {
+      const btn = this.makeButton(
+        option === 'all' ? 'All' : String(option),
+        () => {
+          if (this.onRoundLengthChange) {
+            this.onRoundLengthChange(option);
+          } else {
+            this.speech.cancel();
+            this.engine.setRoundLength(option);
+            this.onEngineMutate();
+          }
+          this.syncRoundLengthControls();
+          this.setStatus(
+            option === 'all'
+              ? 'Round length set to all enabled words.'
+              : `Round length set to ${option} words.`,
+            false,
+          );
+        },
+        'to-btn to-round-btn',
+      );
+      btn.setAttribute(
+        'aria-label',
+        option === 'all'
+          ? 'Play all enabled words per round'
+          : `Play ${option} words per round`,
+      );
+      this.roundButtons.set(option, btn);
+      roundOptions.appendChild(btn);
+    }
+
+    roundBar.append(roundLabel, roundOptions);
+    this.wordsPanel.appendChild(roundBar);
+
+    // Word List browse tier filter
     this.filterBar = document.createElement('div');
     this.filterBar.className = 'to-filter-bar';
     this.wordsPanel.appendChild(this.filterBar);
@@ -163,8 +289,10 @@ export class TeacherOverlay {
     topRow.append(this.wordInput, this.difficultySelect, this.emojiInput);
     formBox.appendChild(topRow);
 
-    this.hintInput = this.makeInput('Hint (e.g. A world orbiting a star)');
-    this.sentenceInput = this.makeInput('Sentence read aloud (e.g. Earth is a blue planet.)');
+    this.hintInput = this.makeInput('Hint (optional — e.g. A world orbiting a star)');
+    this.sentenceInput = this.makeInput(
+      'Sentence read aloud (optional — e.g. Earth is a blue planet.)',
+    );
     formBox.append(this.hintInput, this.sentenceInput);
 
     const formBtnRow = document.createElement('div');
@@ -186,6 +314,40 @@ export class TeacherOverlay {
     this.statusMsgEl.className = 'to-status';
     formBox.appendChild(this.statusMsgEl);
     this.wordsPanel.appendChild(formBox);
+
+    // Live Word Search
+    const searchWrap = document.createElement('div');
+    searchWrap.className = 'to-search-wrap';
+
+    const searchIcon = document.createElement('span');
+    searchIcon.className = 'to-search-icon';
+    searchIcon.setAttribute('aria-hidden', 'true');
+    searchIcon.textContent = '🔍';
+
+    this.searchInput = this.makeInput('Filter words...');
+    this.searchInput.classList.add('to-search-input');
+    this.searchInput.setAttribute('aria-label', 'Filter words');
+    this.searchInput.autocomplete = 'off';
+    this.searchInput.spellcheck = false;
+    this.searchInput.addEventListener('input', () => {
+      this.searchQuery = this.searchInput.value;
+      this.syncSearchClearButton();
+      this.renderWordList();
+    });
+
+    this.searchClearBtn = document.createElement('button');
+    this.searchClearBtn.type = 'button';
+    this.searchClearBtn.className = 'to-search-clear';
+    this.searchClearBtn.textContent = '×';
+    this.searchClearBtn.setAttribute('aria-label', 'Clear word filter');
+    this.searchClearBtn.title = 'Clear filter';
+    this.searchClearBtn.style.display = 'none';
+    this.searchClearBtn.addEventListener('click', () => {
+      this.clearSearch(true);
+    });
+
+    searchWrap.append(searchIcon, this.searchInput, this.searchClearBtn);
+    this.wordsPanel.appendChild(searchWrap);
 
     // List Toolbar (Enabled count + Toggle All)
     const listToolbar = document.createElement('div');
@@ -297,26 +459,32 @@ export class TeacherOverlay {
     speechSection.appendChild(voiceRow);
 
     const settings = this.speech.getSettings();
-    const rateRow = this.makeSliderRow('Rate:', 0.6, 1.2, 0.05, settings.rate, (val) => {
+    const rateRow = this.makeSliderRow('Rate:', 0.6, 1.2, 0.01, settings.rate, (val) => {
       this.speech.updateSettings({ rate: val });
       this.rateValueEl.textContent = val.toFixed(2);
       this.onSpeechSettingsChange?.();
     });
+    this.rateInput = rateRow.input;
     this.rateValueEl = rateRow.valueEl;
     speechSection.appendChild(rateRow.row);
 
-    const pitchRow = this.makeSliderRow('Pitch:', 0.8, 1.3, 0.05, settings.pitch, (val) => {
+    const pitchRow = this.makeSliderRow('Pitch:', 0.8, 1.3, 0.01, settings.pitch, (val) => {
       this.speech.updateSettings({ pitch: val });
       this.pitchValueEl.textContent = val.toFixed(2);
       this.onSpeechSettingsChange?.();
     });
+    this.pitchInput = pitchRow.input;
     this.pitchValueEl = pitchRow.valueEl;
     speechSection.appendChild(pitchRow.row);
 
     const testBtn = this.makeButton('Speak Word + Sentence', () => {
       const snap = this.engine.getSnapshot();
       if (!snap.isRoundComplete) {
-        this.speech.speakWordAndSentence(snap.currentEntry.word, snap.currentEntry.sentence);
+        this.speech.speakWordAndSentence(
+          snap.currentEntry.word,
+          snap.currentEntry.sentence,
+          { ignoreMute: true },
+        );
       }
     });
     testBtn.style.width = '100%';
@@ -328,8 +496,10 @@ export class TeacherOverlay {
     document.body.appendChild(this.backdrop);
 
     this.populateVoiceSelect();
+    this.syncSpeechControls();
     this.speech.onVoicesChanged(() => {
       this.populateVoiceSelect();
+      this.syncSpeechControls();
     });
 
     this.switchTab('words');
@@ -346,19 +516,26 @@ export class TeacherOverlay {
   }
 
   public setVisible(visible: boolean): void {
+    const wasVisible = this.visible;
     this.visible = visible;
     this.backdrop.classList.toggle('is-open', visible);
     this.backdrop.style.display = visible ? 'flex' : 'none';
     if (visible) {
       this.populateVoiceSelect();
+      this.syncSpeechControls();
       this.renderWordsSection();
       this.sync();
+    } else if (wasVisible) {
+      this.onClose?.();
     }
   }
 
   public sync(): void {
     const snap = this.engine.getSnapshot();
     const words = this.engine.getWords();
+
+    this.syncRoundLevelControls();
+    this.syncRoundLengthControls();
 
     this.wordSelect.innerHTML = '';
     words.forEach((entry, idx) => {
@@ -380,6 +557,8 @@ export class TeacherOverlay {
 
     this.stateEl.textContent = [
       `word:     ${snap.currentEntry.word} (${Math.min(snap.completedWords + 1, snap.totalWords)}/${snap.totalWords}, queue ${snap.wordIndex + 1}/${snap.queueLength})`,
+      `round:    ${snap.roundLength === 'all' ? 'all' : snap.roundLength} (${snap.totalWords} of ${snap.poolSize} pool)`,
+      `levels:   ${snap.allowedTiers.join(', ')}`,
       `tier:     ${snap.currentEntry.difficulty}`,
       `typed:    "${snap.typedLetters.join('')}"`,
       `score:    ${snap.score}`,
@@ -400,6 +579,7 @@ export class TeacherOverlay {
   }
 
   private renderWordsSection(): void {
+    this.syncRoundLevelControls();
     this.renderFilterBar();
     this.renderWordList();
   }
@@ -407,7 +587,12 @@ export class TeacherOverlay {
   private renderFilterBar(): void {
     this.filterBar.innerHTML = '';
     const allWords = this.wordManager.getAllWords();
-    const activeFilter = this.wordManager.getDifficultyFilter();
+    if (
+      this.listTierFilter !== 'all' &&
+      !allWords.some((w) => w.difficulty === this.listTierFilter)
+    ) {
+      this.listTierFilter = 'all';
+    }
     const tiers: { id: DifficultyFilter; label: string; count: number }[] = [
       { id: 'all', label: 'All', count: allWords.length },
       {
@@ -431,41 +616,122 @@ export class TeacherOverlay {
       const btn = this.makeButton(
         `${tier.label} (${tier.count})`,
         () => {
-          const result = this.wordManager.setDifficultyFilter(tier.id);
-          if (!result.ok) {
-            this.setStatus(result.error, true);
-            return;
-          }
-          this.setStatus(`Showing ${tier.label} words (${result.words.length}).`, false);
-          this.onWordsUpdated();
+          this.listTierFilter = tier.id;
+          this.setStatus(`Browsing ${tier.label} words (${tier.count}).`, false);
           this.renderWordsSection();
         },
         'to-btn to-filter-btn',
       );
-      btn.classList.toggle('is-active', activeFilter === tier.id);
+      btn.title = `Browse ${tier.label} words in list`;
+      btn.classList.toggle('is-active', this.listTierFilter === tier.id);
       this.filterBar.appendChild(btn);
     }
+  }
+
+  private getVisibleWords(): WordEntry[] {
+    const allWords = this.wordManager.getAllWords();
+    const tierWords =
+      this.listTierFilter === 'all'
+        ? allWords
+        : allWords.filter((w) => w.difficulty === this.listTierFilter);
+    const query = this.searchQuery.trim().toLowerCase();
+    if (!query) {
+      return tierWords.sort((a, b) => a.word.localeCompare(b.word));
+    }
+    return tierWords
+      .filter((w) => w.word.toLowerCase().includes(query))
+      .sort((a, b) => {
+        const aPrefix = a.word.toLowerCase().startsWith(query);
+        const bPrefix = b.word.toLowerCase().startsWith(query);
+        if (aPrefix !== bPrefix) {
+          return aPrefix ? -1 : 1;
+        }
+        return a.word.localeCompare(b.word);
+      });
+  }
+
+  private syncSearchClearButton(): void {
+    this.searchClearBtn.style.display =
+      this.searchQuery.length > 0 ? 'inline-flex' : 'none';
+  }
+
+  private clearSearch(focusInput: boolean): void {
+    this.searchQuery = '';
+    this.searchInput.value = '';
+    this.syncSearchClearButton();
+    this.renderWordList();
+    if (focusInput) {
+      this.searchInput.focus();
+    }
+  }
+
+  private syncRoundLevelControls(): void {
+    const enabledTiers = this.wordManager.getEnabledTiers();
+    for (const [tier, btn] of this.levelButtons) {
+      const active = enabledTiers.includes(tier);
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+  }
+
+  private syncRoundLengthControls(): void {
+    const current = this.engine.getRoundLength();
+    for (const [opt, btn] of this.roundButtons) {
+      const active = opt === current;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+  }
+
+  private shakeElement(el: HTMLElement): void {
+    el.classList.remove('is-shake');
+    void el.offsetWidth;
+    el.classList.add('is-shake');
+  }
+
+  private syncSpeechControls(): void {
+    const settings = this.speech.getSettings();
+    this.rateInput.value = String(settings.rate);
+    this.rateValueEl.textContent = settings.rate.toFixed(2);
+    this.pitchInput.value = String(settings.pitch);
+    this.pitchValueEl.textContent = settings.pitch.toFixed(2);
   }
 
   private renderWordList(): void {
     this.wordListEl.innerHTML = '';
     const allWords = this.wordManager.getAllWords();
-    const activeFilter = this.wordManager.getDifficultyFilter();
-    const visibleWords = (
-      activeFilter === 'all'
-        ? allWords
-        : allWords.filter((w) => w.difficulty === activeFilter)
-    ).sort((a, b) => a.word.localeCompare(b.word));
+    const visibleWords = this.getVisibleWords();
+    const query = this.searchQuery.trim();
 
     const enabledInView = visibleWords.filter((w) =>
       this.wordManager.isWordEnabled(w),
     ).length;
-    this.enabledCountEl.textContent = `A–Z List • Enabled: ${enabledInView} / ${visibleWords.length}`;
+
+    if (query) {
+      const matchWord = visibleWords.length === 1 ? 'match' : 'matches';
+      this.enabledCountEl.textContent = `Showing ${visibleWords.length} ${matchWord} • Enabled: ${enabledInView} / ${visibleWords.length}`;
+      this.toggleAllBtn.title = 'Toggle all matching words on or off';
+    } else {
+      this.enabledCountEl.textContent = `A–Z List • Enabled: ${enabledInView} / ${visibleWords.length}`;
+      this.toggleAllBtn.title = 'Toggle all words in this tier on or off';
+    }
+
     const allEnabledInView =
       visibleWords.length > 0 && enabledInView === visibleWords.length;
     this.toggleAllBtn.textContent = allEnabledInView
       ? 'Toggle All (Off)'
       : 'Toggle All (On)';
+    this.toggleAllBtn.disabled = visibleWords.length === 0;
+
+    if (visibleWords.length === 0) {
+      const emptyEl = document.createElement('div');
+      emptyEl.className = 'to-word-empty';
+      emptyEl.textContent = query
+        ? `No words match "${query}".`
+        : 'No words in this tier.';
+      this.wordListEl.appendChild(emptyEl);
+      return;
+    }
 
     for (const entry of visibleWords) {
       const enabled = this.wordManager.isWordEnabled(entry);
@@ -512,11 +778,15 @@ export class TeacherOverlay {
 
       topLine.append(wordLabel, badge);
 
-      const sentencePreview = document.createElement('div');
-      sentencePreview.className = 'to-word-preview';
-      sentencePreview.textContent = entry.sentence || entry.hint;
-
-      info.append(topLine, sentencePreview);
+      const previewText = entry.sentence || entry.hint;
+      if (previewText) {
+        const sentencePreview = document.createElement('div');
+        sentencePreview.className = 'to-word-preview';
+        sentencePreview.textContent = previewText;
+        info.append(topLine, sentencePreview);
+      } else {
+        info.append(topLine);
+      }
 
       const actionsWrap = document.createElement('div');
       actionsWrap.className = 'to-word-actions';
@@ -528,11 +798,11 @@ export class TeacherOverlay {
             this.setStatus('Speech synthesis is not supported in this browser.', true);
             return;
           }
-          if (this.speech.isMuted()) {
-            this.setStatus('Audio is muted — unmute 🔊 in the header to preview.', true);
-            return;
-          }
-          const ok = this.speech.speakWordAndSentence(entry.word, entry.sentence);
+          const ok = this.speech.speakWordAndSentence(
+            entry.word,
+            entry.sentence,
+            { ignoreMute: true },
+          );
           this.setStatus(
             ok ? `Previewing "${entry.word}"...` : `Could not speak "${entry.word}".`,
             !ok,
@@ -567,9 +837,29 @@ export class TeacherOverlay {
   }
 
   private handleToggleAll(): void {
-    const nextEnabled = this.wordManager.toggleAllEnabled();
+    const query = this.searchQuery.trim();
+    if (!query) {
+      const nextEnabled = this.wordManager.toggleAllEnabled(this.listTierFilter);
+      this.notifyWordsChanged(
+        nextEnabled ? 'Turned all words on.' : 'Turned all words off.',
+      );
+      return;
+    }
+
+    const matches = this.getVisibleWords();
+    if (matches.length === 0) {
+      return;
+    }
+    const allEnabled = matches.every((w) => this.wordManager.isWordEnabled(w));
+    const nextEnabled = !allEnabled;
+    for (const entry of matches) {
+      this.wordManager.setWordEnabled(entry.id, nextEnabled);
+    }
+    const label = matches.length === 1 ? 'matching word' : 'matching words';
     this.notifyWordsChanged(
-      nextEnabled ? 'Turned all words on.' : 'Turned all words off.',
+      nextEnabled
+        ? `Turned ${matches.length} ${label} on.`
+        : `Turned ${matches.length} ${label} off.`,
     );
   }
 
@@ -682,6 +972,8 @@ export class TeacherOverlay {
         return;
       }
       this.resetForm();
+      this.listTierFilter = 'all';
+      this.clearSearch(false);
       this.setStatus(`Imported ${result.count} words.`, false);
       this.onWordsUpdated();
       this.renderWordsSection();
@@ -693,6 +985,8 @@ export class TeacherOverlay {
   private handleResetStarter(): void {
     this.wordManager.resetToStarterWords();
     this.resetForm();
+    this.listTierFilter = 'all';
+    this.clearSearch(false);
     this.setStatus('Restored starter word list.', false);
     this.onWordsUpdated();
     this.renderWordsSection();
@@ -748,7 +1042,7 @@ export class TeacherOverlay {
     step: number,
     initial: number,
     onChange: (value: number) => void,
-  ): { row: HTMLDivElement; valueEl: HTMLSpanElement } {
+  ): { row: HTMLDivElement; input: HTMLInputElement; valueEl: HTMLSpanElement } {
     const row = document.createElement('div');
     row.className = 'to-slider-row';
 
@@ -773,7 +1067,7 @@ export class TeacherOverlay {
     });
 
     row.append(label, input, valueEl);
-    return { row, valueEl };
+    return { row, input, valueEl };
   }
 
   private makeButton(

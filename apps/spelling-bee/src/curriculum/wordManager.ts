@@ -2,6 +2,12 @@ import { STARTER_WORDS, type DifficultyTier, type WordEntry } from './wordList';
 
 export type DifficultyFilter = 'all' | DifficultyTier;
 
+export const ALL_DIFFICULTIES: readonly DifficultyTier[] = [
+  'easy',
+  'medium',
+  'hard',
+];
+
 export interface WordDraft {
   word: string;
   hint?: string;
@@ -34,14 +40,22 @@ export type FilterChangeResult =
   | { ok: true; words: WordEntry[] }
   | { ok: false; error: string };
 
-const VALID_DIFFICULTIES: ReadonlySet<DifficultyTier> = new Set([
-  'easy',
-  'medium',
-  'hard',
-]);
+const VALID_DIFFICULTIES: ReadonlySet<DifficultyTier> = new Set(
+  ALL_DIFFICULTIES,
+);
 
 function isDifficultyTier(value: unknown): value is DifficultyTier {
   return typeof value === 'string' && VALID_DIFFICULTIES.has(value as DifficultyTier);
+}
+
+function canonicalizeTiers(tiers: readonly DifficultyTier[]): DifficultyTier[] {
+  const unique = new Set<DifficultyTier>();
+  for (const tier of tiers) {
+    if (isDifficultyTier(tier)) {
+      unique.add(tier);
+    }
+  }
+  return ALL_DIFFICULTIES.filter((tier) => unique.has(tier));
 }
 
 function createWordId(word: string, existingIds: ReadonlySet<string>): string {
@@ -54,6 +68,15 @@ function createWordId(word: string, existingIds: ReadonlySet<string>): string {
     suffix += 1;
   }
   return `${base}-${suffix}`;
+}
+
+export function isLegacySpoilerHint(hint: string, word: string): boolean {
+  const trimmedHint = hint.trim().toLowerCase();
+  const trimmedWord = word.trim().toLowerCase();
+  if (!trimmedHint || !trimmedWord) {
+    return false;
+  }
+  return trimmedHint === `spell the word "${trimmedWord}".`;
 }
 
 export function normalizeWordDraft(
@@ -79,7 +102,8 @@ export function normalizeWordDraft(
         ? 'medium'
         : 'hard';
 
-  const cleanHint = draft.hint?.trim() || `Spell the word "${cleanWord}".`;
+  const rawHint = draft.hint?.trim() || '';
+  const cleanHint = isLegacySpoilerHint(rawHint, cleanWord) ? '' : rawHint;
   const cleanSentence = draft.sentence?.trim() || '';
   const cleanEmoji = draft.emoji?.trim() || '📝';
 
@@ -105,6 +129,7 @@ export function normalizeWordDraft(
 export class WordManager {
   private words: WordEntry[];
   private filter: DifficultyFilter = 'all';
+  private enabledTiers: DifficultyTier[] = [...ALL_DIFFICULTIES];
   private listeners = new Set<() => void>();
 
   constructor(initialWords: readonly WordEntry[] = STARTER_WORDS) {
@@ -122,12 +147,23 @@ export class WordManager {
     return this.filter;
   }
 
+  public getEnabledTiers(): DifficultyTier[] {
+    return [...this.enabledTiers];
+  }
+
   public getWordsForFilter(filter: DifficultyFilter): WordEntry[] {
     if (filter === 'all') {
       return this.getAllWords();
     }
     return this.words
       .filter((w) => w.difficulty === filter)
+      .map((w) => ({ ...w }));
+  }
+
+  public getWordsForTiers(tiers: readonly DifficultyTier[]): WordEntry[] {
+    const tierSet = new Set(canonicalizeTiers(tiers));
+    return this.words
+      .filter((w) => tierSet.has(w.difficulty))
       .map((w) => ({ ...w }));
   }
 
@@ -139,8 +175,14 @@ export class WordManager {
     return this.getWordsForFilter(filter).filter((w) => this.isWordEnabled(w));
   }
 
+  public getEnabledWordsForTiers(
+    tiers: readonly DifficultyTier[] = this.enabledTiers,
+  ): WordEntry[] {
+    return this.getWordsForTiers(tiers).filter((w) => this.isWordEnabled(w));
+  }
+
   public getActiveWords(): WordEntry[] {
-    return this.getEnabledWords(this.filter);
+    return this.getEnabledWordsForTiers(this.enabledTiers);
   }
 
   public setWordEnabled(id: string, enabled: boolean): WordMutationResult {
@@ -178,8 +220,67 @@ export class WordManager {
       };
     }
     this.filter = filter;
+    this.enabledTiers = filter === 'all' ? [...ALL_DIFFICULTIES] : [filter];
     this.notify();
     return { ok: true, words: matching };
+  }
+
+  public setEnabledTiers(tiers: readonly DifficultyTier[]): FilterChangeResult {
+    const canonical = canonicalizeTiers(tiers);
+    if (canonical.length === 0) {
+      return {
+        ok: false,
+        error: 'At least one difficulty tier must be selected.',
+      };
+    }
+    const matching = this.getWordsForTiers(canonical);
+    if (matching.length === 0) {
+      return {
+        ok: false,
+        error: `No words in the selected tier(s) (${canonical.join(', ')}).`,
+      };
+    }
+    this.enabledTiers = canonical;
+    this.filter = canonical.length === 1 ? canonical[0] : 'all';
+    this.notify();
+    return { ok: true, words: matching };
+  }
+
+  public toggleTier(tier: DifficultyTier): FilterChangeResult {
+    const isCurrentlyEnabled = this.enabledTiers.includes(tier);
+    if (isCurrentlyEnabled) {
+      const remaining = this.enabledTiers.filter((t) => t !== tier);
+      if (remaining.length === 0) {
+        return {
+          ok: false,
+          error: 'At least one difficulty tier must remain enabled.',
+        };
+      }
+      const remainingEnabled = this.getEnabledWordsForTiers(remaining);
+      if (remainingEnabled.length === 0) {
+        return {
+          ok: false,
+          error: 'Cannot disable this tier because no enabled words remain in the other selected tiers.',
+        };
+      }
+      this.enabledTiers = remaining;
+      this.filter = remaining.length === 1 ? remaining[0] : 'all';
+      this.notify();
+      return { ok: true, words: remainingEnabled };
+    }
+
+    const tierWords = this.getWordsForTiers([tier]);
+    if (tierWords.length === 0) {
+      return {
+        ok: false,
+        error: `No words in the "${tier}" tier yet.`,
+      };
+    }
+    const nextTiers = canonicalizeTiers([...this.enabledTiers, tier]);
+    this.enabledTiers = nextTiers;
+    this.filter = nextTiers.length === 1 ? nextTiers[0] : 'all';
+    this.notify();
+    return { ok: true, words: this.getEnabledWordsForTiers(nextTiers) };
   }
 
   public addWord(draft: WordDraft): WordMutationResult {
@@ -258,13 +359,17 @@ export class WordManager {
     if (words.length === 0) {
       throw new Error('Cannot replace word list with an empty array.');
     }
-    this.words = words.map((w) => ({ ...w }));
+    this.words = words.map((w) => ({
+      ...w,
+      hint: isLegacySpoilerHint(w.hint ?? '', w.word) ? '' : (w.hint ?? ''),
+    }));
     this.ensureNonEmptyFilter();
     this.notify();
   }
 
   public resetToStarterWords(): void {
     this.filter = 'all';
+    this.enabledTiers = [...ALL_DIFFICULTIES];
     this.words = STARTER_WORDS.map((w) => ({ ...w }));
     this.notify();
   }
@@ -351,6 +456,7 @@ export class WordManager {
     }
 
     this.filter = 'all';
+    this.enabledTiers = [...ALL_DIFFICULTIES];
     this.words = imported;
     this.notify();
     return {
@@ -370,6 +476,18 @@ export class WordManager {
   private ensureNonEmptyFilter(): void {
     if (this.filter !== 'all' && this.getWordsForFilter(this.filter).length === 0) {
       this.filter = 'all';
+    }
+    const presentTiers = ALL_DIFFICULTIES.filter((tier) =>
+      this.words.some((w) => w.difficulty === tier),
+    );
+    const remaining = this.enabledTiers.filter((tier) =>
+      presentTiers.includes(tier),
+    );
+    if (remaining.length > 0) {
+      this.enabledTiers = remaining;
+    } else {
+      this.enabledTiers =
+        presentTiers.length > 0 ? presentTiers : [...ALL_DIFFICULTIES];
     }
   }
 

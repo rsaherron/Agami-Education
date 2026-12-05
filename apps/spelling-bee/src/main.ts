@@ -1,6 +1,10 @@
 import { SoundEffects, SpeechService } from '@agami/audio';
-import { SpellingEngine } from './curriculum/spellingEngine';
-import { STARTER_WORDS } from './curriculum/wordList';
+import {
+  DEFAULT_ROUND_LENGTH,
+  SpellingEngine,
+  type RoundLength,
+} from './curriculum/spellingEngine';
+import { STARTER_WORDS, type DifficultyTier } from './curriculum/wordList';
 import { WordManager } from './curriculum/wordManager';
 import { PersistenceStore } from './storage/persistenceStore';
 import { SpellingView } from './ui/spellingView';
@@ -27,7 +31,9 @@ async function bootstrap(): Promise<void> {
 
   if (savedWordState && savedWordState.words.length > 0) {
     wordManager.replaceWords(savedWordState.words);
-    if (savedWordState.difficultyFilter) {
+    if (savedWordState.enabledTiers && savedWordState.enabledTiers.length > 0) {
+      wordManager.setEnabledTiers(savedWordState.enabledTiers);
+    } else if (savedWordState.difficultyFilter) {
       wordManager.setDifficultyFilter(savedWordState.difficultyFilter);
     }
   }
@@ -38,28 +44,60 @@ async function bootstrap(): Promise<void> {
     speech.setMuted(savedAppSettings.muted);
   }
 
+  const initialRoundLength: RoundLength =
+    savedAppSettings?.roundLength ?? DEFAULT_ROUND_LENGTH;
   const initialWords = wordManager.getActiveWords();
   const engine = new SpellingEngine(
     initialWords.length > 0 ? initialWords : wordManager.getAllWords(),
     Math.random,
     true,
+    initialRoundLength,
+    initialWords.length > 0 ? wordManager.getEnabledTiers() : undefined,
   );
 
   const persistWords = (): void => {
     void storage.saveWordState(
       wordManager.getAllWords(),
       wordManager.getDifficultyFilter(),
+      wordManager.getEnabledTiers(),
     );
   };
 
   const persistSettings = (): void => {
-    void storage.saveAppSettings(speech.getSettings(), sound.isMuted());
+    void storage.saveAppSettings(
+      speech.getSettings(),
+      sound.isMuted(),
+      engine.getRoundLength(),
+    );
   };
 
   wordManager.onChange(persistWords);
 
   let overlay: TeacherOverlay;
   let view: SpellingView;
+
+  const handleRoundLengthChange = (nextLength: RoundLength): void => {
+    speech.cancel();
+    engine.setRoundLength(nextLength);
+    persistSettings();
+    view.refreshFromEngine();
+    overlay?.sync();
+  };
+
+  const handleToggleTier = (tier: DifficultyTier): boolean => {
+    const result = wordManager.toggleTier(tier);
+    if (!result.ok) {
+      return false;
+    }
+    const activeWords = wordManager.getActiveWords();
+    if (activeWords.length > 0) {
+      speech.cancel();
+      engine.setWords(activeWords, wordManager.getEnabledTiers());
+      view.refreshFromEngine();
+      overlay?.sync();
+    }
+    return true;
+  };
 
   view = new SpellingView({
     root,
@@ -76,6 +114,9 @@ async function bootstrap(): Promise<void> {
     onMuteChange: () => {
       persistSettings();
     },
+    onRoundLengthChange: handleRoundLengthChange,
+    getEnabledTiers: () => wordManager.getEnabledTiers(),
+    onToggleTier: handleToggleTier,
   });
 
   overlay = new TeacherOverlay({
@@ -84,16 +125,20 @@ async function bootstrap(): Promise<void> {
     speech,
     isPersistent: () => storage.isPersistent(),
     onSpeechSettingsChange: persistSettings,
+    onRoundLengthChange: handleRoundLengthChange,
     onWordsUpdated: () => {
       const activeWords = wordManager.getActiveWords();
       if (activeWords.length > 0) {
         speech.cancel();
-        engine.setWords(activeWords);
+        engine.setWords(activeWords, wordManager.getEnabledTiers());
         view.refreshFromEngine();
       }
     },
     onEngineMutate: () => {
       view.refreshFromEngine();
+    },
+    onClose: () => {
+      view.onTeacherClosed();
     },
   });
 

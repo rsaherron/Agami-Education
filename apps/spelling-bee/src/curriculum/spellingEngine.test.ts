@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_CONSECUTIVE_STRIKES, SpellingEngine } from './spellingEngine';
+import {
+  DEFAULT_ROUND_LENGTH,
+  MAX_CONSECUTIVE_STRIKES,
+  ROUND_LENGTH_OPTIONS,
+  SpellingEngine,
+} from './spellingEngine';
 import type { WordEntry } from './wordList';
 
 const TEST_WORDS: WordEntry[] = [
@@ -613,5 +618,192 @@ describe('SpellingEngine', () => {
     expect(snap.queueLength).toBe(1);
     expect(snap.currentEntry.id).toBe('test-sun');
     expect(snap.roundResults).toEqual([]);
+  });
+
+  it('exports round length constants and defaults constructor roundLength to all', () => {
+    expect(ROUND_LENGTH_OPTIONS).toEqual([5, 10, 20, 30, 50, 'all']);
+    expect(DEFAULT_ROUND_LENGTH).toBe(10);
+
+    const engine = new SpellingEngine(TEST_WORDS, createFixedRng());
+    expect(engine.getRoundLength()).toBe('all');
+    expect(engine.getPoolSize()).toBe(2);
+    const snap = engine.getSnapshot();
+    expect(snap.roundLength).toBe('all');
+    expect(snap.poolSize).toBe(2);
+    expect(snap.totalWords).toBe(2);
+  });
+
+  it('slices active words to 5, 10, or all while tracking full poolSize', () => {
+    const pool: WordEntry[] = Array.from({ length: 15 }, (_, idx) => ({
+      id: `pool-${idx}`,
+      word: `word${String.fromCharCode(97 + idx)}`,
+      hint: `Hint ${idx}`,
+      sentence: `Sentence ${idx}.`,
+      difficulty: 'easy',
+      emoji: '📝',
+    }));
+
+    const engine5 = new SpellingEngine(pool, createFixedRng(), false, 5);
+    expect(engine5.getRoundLength()).toBe(5);
+    expect(engine5.getPoolSize()).toBe(15);
+    expect(engine5.getWords().map((w) => w.id)).toEqual(
+      pool.slice(0, 5).map((w) => w.id),
+    );
+    expect(engine5.getSnapshot().totalWords).toBe(5);
+    expect(engine5.getSnapshot().queueLength).toBe(5);
+    expect(engine5.getSnapshot().poolSize).toBe(15);
+    expect(engine5.getSnapshot().roundLength).toBe(5);
+
+    const engine10 = new SpellingEngine(pool, createFixedRng(), false, 10);
+    expect(engine10.getSnapshot().totalWords).toBe(10);
+    expect(engine10.getSnapshot().poolSize).toBe(15);
+    expect(engine10.getWords()).toHaveLength(10);
+
+    const engineAll = new SpellingEngine(pool, createFixedRng(), false, 'all');
+    expect(engineAll.getSnapshot().totalWords).toBe(15);
+    expect(engineAll.getSnapshot().poolSize).toBe(15);
+    expect(engineAll.getWords()).toHaveLength(15);
+  });
+
+  it('caps round words at pool size when pool is smaller than roundLength', () => {
+    const engine = new SpellingEngine(TEST_WORDS, createFixedRng(), false, 20);
+    const snap = engine.getSnapshot();
+
+    expect(engine.getRoundLength()).toBe(20);
+    expect(engine.getPoolSize()).toBe(2);
+    expect(snap.roundLength).toBe(20);
+    expect(snap.poolSize).toBe(2);
+    expect(snap.totalWords).toBe(2);
+    expect(snap.queueLength).toBe(2);
+
+    // Expanding the pool via setWords respects the configured roundLength
+    const largerPool: WordEntry[] = Array.from({ length: 25 }, (_, idx) => ({
+      id: `big-${idx}`,
+      word: `big${String.fromCharCode(97 + (idx % 26))}`,
+      hint: `Hint ${idx}`,
+      sentence: `Sentence ${idx}.`,
+      difficulty: 'easy',
+      emoji: '📝',
+    }));
+    engine.setWords(largerPool);
+    const updatedSnap = engine.getSnapshot();
+    expect(engine.getPoolSize()).toBe(25);
+    expect(updatedSnap.poolSize).toBe(25);
+    expect(updatedSnap.roundLength).toBe(20);
+    expect(updatedSnap.totalWords).toBe(20);
+    expect(updatedSnap.queueLength).toBe(20);
+  });
+
+  it('draws a fresh shuffled subset from the full pool on reset when shuffle is true', () => {
+    const pool: WordEntry[] = Array.from({ length: 20 }, (_, idx) => ({
+      id: `shuffle-${idx}`,
+      word: `item${String.fromCharCode(97 + idx)}`,
+      hint: `Hint ${idx}`,
+      sentence: `Sentence ${idx}.`,
+      difficulty: 'easy',
+      emoji: '🎲',
+    }));
+
+    const engine = new SpellingEngine(pool, createFixedRng(0.31), true, 5);
+    const firstSubset = engine.getWords().map((w) => w.id);
+    expect(firstSubset).toHaveLength(5);
+    expect(new Set(firstSubset).size).toBe(5);
+    expect(engine.getPoolSize()).toBe(20);
+
+    engine.reset();
+    const secondSubset = engine.getWords().map((w) => w.id);
+    expect(secondSubset).toHaveLength(5);
+    expect(new Set(secondSubset).size).toBe(5);
+    expect(engine.getPoolSize()).toBe(20);
+    // Draws from the full 20-word pool, not just reshuffling the initial 5 words
+    expect(secondSubset).not.toEqual(firstSubset);
+    expect([...secondSubset].sort()).not.toEqual([...firstSubset].sort());
+  });
+
+  it('updates roundLength via setRoundLength, resets progress, and preserves full pool', () => {
+    const pool: WordEntry[] = Array.from({ length: 12 }, (_, idx) => ({
+      id: `len-${idx}`,
+      word: `w${String.fromCharCode(97 + idx)}`,
+      hint: `Hint ${idx}`,
+      sentence: `Sentence ${idx}.`,
+      difficulty: 'easy',
+      emoji: '📏',
+    }));
+
+    const engine = new SpellingEngine(pool, createFixedRng(), false, 5);
+    engine.revealCurrentWord();
+    expect(engine.getSnapshot().score).toBe(10);
+    expect(engine.getSnapshot().totalWords).toBe(5);
+
+    engine.setRoundLength(10);
+    let snap = engine.getSnapshot();
+    expect(engine.getRoundLength()).toBe(10);
+    expect(snap.roundLength).toBe(10);
+    expect(snap.poolSize).toBe(12);
+    expect(snap.totalWords).toBe(10);
+    expect(snap.queueLength).toBe(10);
+    expect(snap.score).toBe(0);
+    expect(snap.wordIndex).toBe(0);
+    expect(snap.roundResults).toEqual([]);
+
+    engine.setRoundLength('all');
+    snap = engine.getSnapshot();
+    expect(engine.getRoundLength()).toBe('all');
+    expect(snap.roundLength).toBe('all');
+    expect(snap.poolSize).toBe(12);
+    expect(snap.totalWords).toBe(12);
+    expect(snap.queueLength).toBe(12);
+  });
+
+  it('tracks allowedTiers in canonical order via constructor, setWords, and snapshot', () => {
+    const mixedWords: WordEntry[] = [
+      {
+        id: 'h1',
+        word: 'galaxy',
+        hint: 'Many stars',
+        sentence: 'A bright galaxy.',
+        difficulty: 'hard',
+        emoji: '🌌',
+      },
+      {
+        id: 'e1',
+        word: 'cat',
+        hint: 'Meow',
+        sentence: 'The cat sat.',
+        difficulty: 'easy',
+        emoji: '🐱',
+      },
+    ];
+
+    // Derives canonical tiers from words when allowedTiers is omitted
+    const derived = new SpellingEngine(mixedWords, createFixedRng());
+    expect(derived.getAllowedTiers()).toEqual(['easy', 'hard']);
+    expect(derived.getSnapshot().allowedTiers).toEqual(['easy', 'hard']);
+
+    // Respects explicit allowedTiers (deduped & canonically ordered) and returns defensive copies
+    const explicit = new SpellingEngine(
+      mixedWords,
+      createFixedRng(),
+      false,
+      10,
+      ['hard', 'medium', 'easy', 'hard'],
+    );
+    expect(explicit.getAllowedTiers()).toEqual(['easy', 'medium', 'hard']);
+    const snap = explicit.getSnapshot();
+    expect(snap.allowedTiers).toEqual(['easy', 'medium', 'hard']);
+    snap.allowedTiers.push('easy');
+    expect(explicit.getAllowedTiers()).toEqual(['easy', 'medium', 'hard']);
+
+    // Preserved across setRoundLength and reset, updated on setWords
+    explicit.setRoundLength(5);
+    expect(explicit.getSnapshot().allowedTiers).toEqual(['easy', 'medium', 'hard']);
+
+    explicit.setWords([mixedWords[1]], ['medium', 'easy']);
+    expect(explicit.getAllowedTiers()).toEqual(['easy', 'medium']);
+    expect(explicit.getSnapshot().allowedTiers).toEqual(['easy', 'medium']);
+
+    explicit.setWords([mixedWords[0]]);
+    expect(explicit.getAllowedTiers()).toEqual(['hard']);
+    expect(explicit.getSnapshot().allowedTiers).toEqual(['hard']);
   });
 });
